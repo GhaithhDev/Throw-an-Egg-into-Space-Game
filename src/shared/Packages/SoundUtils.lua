@@ -5,9 +5,34 @@
 	position for every call (no caching/reuse) — so overlapping calls (e.g. two
 	players triggering the same sound at once) layer as independent, overlapping
 	playback instead of one shared instance retriggering and cutting the other off.
+
+	FadeOut stops a playing Sound by fading its volume to nothing over a few
+	seconds and destroying it: for a looped or long sound that belongs to an
+	effect (a rumble while a pillar rises, waves while a ship crosses), which
+	would otherwise play on after the effect is gone. A stopped looped Sound
+	never fires Ended, so Stop alone would leave it behind.
 ]]
 
+local TweenService = game:GetService("TweenService")
+
 local SoundUtils = {}
+
+-- Fades `sound` out over `seconds` (0 stops it at once) and destroys it.
+-- Safe to call with nil, or again on a sound already fading.
+function SoundUtils.FadeOut(sound: Sound?, seconds: number)
+	if not sound or not sound.Parent or sound:GetAttribute("FadingOut") then
+		return
+	end
+	sound:SetAttribute("FadingOut", true)
+	if seconds <= 0 then
+		sound:Destroy()
+		return
+	end
+	TweenService:Create(sound, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Volume = 0 }):Play()
+	task.delay(seconds, function()
+		sound:Destroy()
+	end)
+end
 
 function SoundUtils.PlayProximitySound(position: Vector3, soundId: string?, options: {
 	RollOffMinDistance: number?,

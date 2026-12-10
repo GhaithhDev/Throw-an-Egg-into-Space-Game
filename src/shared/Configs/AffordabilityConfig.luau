@@ -25,12 +25,12 @@ function AffordabilityConfig.AttributeName(key: string): string
 	return AffordabilityConfig.ATTRIBUTE_PREFIX .. key
 end
 
--- "!" billboard (AffordNoticeController). Side length in studs - BillboardGui
--- Size.Scale is plain studs regardless of the adornee (see
--- GuardAlertController's header), so each anchor family gets its own size:
--- the Hub shop signs' Anchor is ~18x8 studs, the plot upgrade signs' ~5x3.
-AffordabilityConfig.NOTICE_SIZE_SHOP = 6
-AffordabilityConfig.NOTICE_SIZE_PLOT_SIGN = 3.5
+-- "!" billboard (AffordNoticeController). Side length of the "!" image in
+-- studs (NoticeBillboard sizes the billboard around it), so each anchor
+-- family gets its own size: the Hub shop signs' Anchor is ~18x8 studs, the
+-- plot upgrade signs' ~5x3.
+AffordabilityConfig.NOTICE_SIZE_SHOP = 5.4
+AffordabilityConfig.NOTICE_SIZE_PLOT_SIGN = 3.15
 
 -- Clearance in studs between the top of the anchor and the mark's bottom edge.
 AffordabilityConfig.NOTICE_GAP = 0.5

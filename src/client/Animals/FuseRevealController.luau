@@ -12,7 +12,9 @@
 	where the reveal plays out, so their own character is hidden for it.
 
 	Every model here is a local clone, so nobody else sees the reveal and none
-	of it is real game state.
+	of it is real game state. The pet and egg models are borrowed through
+	TemplateLoans: the pets are fetched before the player is hidden, the egg
+	while the pets play, and a model that can't be fetched is left out.
 ]]
 
 --//Services
@@ -25,6 +27,7 @@ local Workspace = game:GetService("Workspace")
 
 --//Configs
 local FuseConfig = require(ReplicatedStorage.Shared.Configs.FuseConfig)
+local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 
 --//Packages
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
@@ -32,11 +35,9 @@ local ConfettiController = require(script.Parent.Parent.Confetti.ConfettiControl
 local FlashScreen = require(script.Parent.Parent.UIEffects.FlashScreen)
 local HideHUDController = require(script.Parent.Parent.UI.HideHUDController)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local TemplateLoans = require(script.Parent.Parent.Templates.TemplateLoans)
 
 local localPlayer = Players.LocalPlayer
-
-local AnimalModels = ReplicatedStorage.Shared.Assets.Animals
-local EggModels = ReplicatedStorage.Shared.Assets.Eggs
 
 local HUD_HOLD = "FuseReveal"
 local HIDE_CHARACTER_STEP = "FuseRevealHideCharacter"
@@ -44,7 +45,8 @@ local FONT = Font.new("rbxasset://fonts/families/DenkOne.json", Enum.FontWeight.
 local GAIN_COLOR = Color3.fromRGB(85, 255, 0)
 local LOSS_COLOR = Color3.fromRGB(255, 70, 70)
 
-export type FuseResult = { EggName: string, WeightKg: number, Roll: number }
+-- Mutation: the best mutation among the fused pets, kept by the egg (FuseService).
+export type FuseResult = { EggName: string, WeightKg: number, Roll: number, Mutation: string? }
 
 type Prop = { Model: Model, FullScale: number }
 
@@ -190,7 +192,8 @@ local function SetCharacterHidden(hidden: boolean)
 	end
 end
 
-local function PlayScene(folder: Folder, petNames: { string }, result: FuseResult)
+local function PlayScene(folder: Folder, petTemplates: { Model }, result: FuseResult)
+
 	local character = localPlayer.Character
 	local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local camera = Workspace.CurrentCamera
@@ -251,8 +254,8 @@ local function PlayScene(folder: Folder, petNames: { string }, result: FuseResul
 
 	local pets: { Prop } = {}
 	local glows: { Highlight } = {}
-	for _, petName in petNames do
-		local prop = CreateProp(AnimalModels:FindFirstChild(petName), FuseConfig.REVEAL_PET_SIZE, folder)
+	for _, template in petTemplates do
+		local prop = CreateProp(template, FuseConfig.REVEAL_PET_SIZE, folder)
 		if prop then
 			table.insert(pets, prop)
 			table.insert(glows, AddGlow(prop.Model))
@@ -300,7 +303,7 @@ local function PlayScene(folder: Folder, petNames: { string }, result: FuseResul
 	task.spawn(FlashScreen.Flash, "Burst")
 	PlaySfx("sparkles")
 
-	local egg = CreateProp(EggModels:FindFirstChild(result.EggName), FuseConfig.REVEAL_EGG_SIZE, folder)
+	local egg = CreateProp(TemplateLoans.Get("Egg", result.EggName, result.Mutation), FuseConfig.REVEAL_EGG_SIZE, folder)
 	local eggGlow = egg and AddGlow(egg.Model)
 	if eggGlow then
 		eggGlow.FillTransparency = 0
@@ -342,7 +345,7 @@ local function PlayScene(folder: Folder, petNames: { string }, result: FuseResul
 	local isGain = result.Roll >= 0
 	rollLabel.Text = FormatRoll(result.Roll)
 	rollLabel.TextColor3 = if isGain then GAIN_COLOR else LOSS_COLOR
-	rewardLabel.Text = `{NumberFormat.Format(result.WeightKg)} Kg {result.EggName}!`
+	rewardLabel.Text = `{NumberFormat.Format(result.WeightKg)} Kg {MutationsConfig.DisplayName(result.EggName, result.Mutation)}!`
 	PlaySfx(if isGain then "Success" else "Error")
 	if result.Roll >= FuseConfig.REVEAL_CONFETTI_ROLL then
 		ConfettiController.Play()
@@ -371,6 +374,11 @@ end
 
 -- Yields until the reveal has finished and the camera, controls and HUD are back.
 function FuseRevealController.Play(petNames: { string }, result: FuseResult)
+	-- Fetched while the player can still move and see the HUD, so a slow round
+	-- trip never leaves them frozen and invisible.
+	TemplateLoans.Prefetch("Egg", result.EggName, result.Mutation)
+	local petTemplates = TemplateLoans.GetAll("Animal", petNames)
+
 	local camera = Workspace.CurrentCamera
 	local previousCameraType = camera.CameraType
 
@@ -384,7 +392,7 @@ function FuseRevealController.Play(petNames: { string }, result: FuseResult)
 		SetCharacterHidden(true)
 	end)
 
-	local ok, err = pcall(PlayScene, folder, petNames, result)
+	local ok, err = pcall(PlayScene, folder, petTemplates, result)
 	if not ok then
 		warn(`FuseRevealController: {err}`)
 	end

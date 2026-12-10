@@ -38,8 +38,16 @@ local localPlayer = Players.LocalPlayer
 local random = Random.new()
 
 local onTreadmill: BoolValue
+local hidden = false -- SetHidden: no new popups while true
 
 local SpeedIncreaseOverHeadController = {}
+
+-- Stops new "+X Speed" popups while a full-screen panel (the Flappy Bird mini
+-- game) is up; ones already floating just finish. Gains made meanwhile aren't
+-- replayed afterwards.
+function SpeedIncreaseOverHeadController.SetHidden(value: boolean)
+    hidden = value
+end
 
 -- While locked on the treadmill the popup hangs off the treadmill model rather
 -- than the character: the run cycle bobs the character's bounding box, and
@@ -107,7 +115,7 @@ function SpeedIncreaseOverHeadController.Start()
     speedValue:GetPropertyChangedSignal("Value"):Connect(function()
         local delta = speedValue.Value - lastSpeed
         lastSpeed = speedValue.Value
-        if delta <= 0 then
+        if delta <= 0 or hidden then
             return
         end
         RunSpeedIncreaseAnimation(delta)

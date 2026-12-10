@@ -87,6 +87,17 @@ local function getCheapestUnowned(player: Player, config, gamePassCategory: stri
 	return bestId, bestCost
 end
 
+-- Every unowned item and its Cash cost, for the affordability cue.
+local function getUnowned(player: Player, config, gamePassCategory: string): { AffordabilityService.Candidate }
+	local candidates = {}
+	for id, item in config.Items do
+		if not MonetizationService.OwnsPass(player, gamePassCategory, id) then
+			table.insert(candidates, { Id = id, Cost = item.CashCost })
+		end
+	end
+	return candidates
+end
+
 -- Same lookup by the remote "Trail"/"Aura" category name, for the tutorial's
 -- BuyTrail cash grant.
 function TrailsAndAurasService.GetCheapestUnowned(player: Player, category: string): (string?, number?)
@@ -307,11 +318,11 @@ function TrailsAndAurasService.Start(Services)
 	-- reports the item as equipped and the shop's refresh shows it that way.
 	-- entry.Key doubles as the remote category name getEquippedKey takes.
 	for _, entry in {
-		{ Key = "Trail", Message = "You can now buy a new trail!", Config = TrailsConfig, GamePassCategory = "Trails", TutorialSection = "BuyTrail" },
-		{ Key = "Aura", Message = "You can now buy a new aura!", Config = AurasConfig, GamePassCategory = "Auras" },
+		{ Key = "Trail", Config = TrailsConfig, GamePassCategory = "Trails", TutorialSection = "BuyTrail" },
+		{ Key = "Aura", Config = AurasConfig, GamePassCategory = "Auras" },
 	} do
-		AffordabilityService.Register(entry.Key, entry.Message, function(player)
-			return getCheapestUnowned(player, entry.Config, entry.GamePassCategory)
+		AffordabilityService.Register(entry.Key, function(player)
+			return getUnowned(player, entry.Config, entry.GamePassCategory)
 		end)
 		for id in entry.Config.Items do
 			MonetizationService.RegisterPassGrantedHandler(entry.GamePassCategory, id, function(player)

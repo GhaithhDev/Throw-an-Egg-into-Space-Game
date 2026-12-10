@@ -27,5 +27,12 @@ return {
             FadeDuration = 0.35,
             Sounds = { "FlashRed" },
         },
+        -- Golden Hour starting: a golden pop with the cash sting.
+        Gold = {
+            Color = Color3.fromRGB(255, 200, 60),
+            HoldDuration = 0.05,
+            FadeDuration = 0.6,
+            Sounds = { "SellBrainrot" },
+        },
     },
 }

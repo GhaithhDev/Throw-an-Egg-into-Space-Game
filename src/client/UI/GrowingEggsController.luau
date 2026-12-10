@@ -17,6 +17,9 @@
 	the actual skip only happens once MonetizationService confirms the purchase.
 	SkipTime has a world twin: the "Instant Grow" ProximityPrompt
 	GrowingEggPromptController puts on the egg model while it's still growing.
+
+	The HUD.LeftIcons.Eggs Notice counts the ready-to-hatch eggs (NoticeCount),
+	recounted off the same cards whenever one is added or dropped.
 ]]
 
 --//Services
@@ -34,6 +37,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local TimeFormat = require(ReplicatedStorage.Shared.Packages.TimeFormat)
 local UIRef = require(script.Parent.UIRef)
+local NoticeCount = require(script.Parent.NoticeCount)
 
 local localPlayer = Players.LocalPlayer
 
@@ -47,6 +51,7 @@ local eggCards: { [Model]: Frame } = {}
 local trackedGrowingCards: { [Model]: { fill: Frame, timeLabel: TextLabel } } = {}
 local eggConnections: { [Model]: { RBXScriptConnection } } = {}
 local ownedPlotFolder: Instance? = nil
+local eggsNotice: ImageLabel? = nil
 
 -- How long to wait before re-checking an egg whose card was dropped on a hatch
 -- press. Long enough for the server's IsHatching to come back on a successful
@@ -76,6 +81,23 @@ local function IsEggHatching(eggModel: Model): boolean
 	return eggModel:GetAttribute("IsHatching") == true
 end
 
+-- Counts cards, not the folder: a card exists for exactly the eggs the list
+-- shows, so an egg mid-hatch (or just pressed Hatch on) is already off the
+-- badge too.
+local function RefreshNotice()
+	if not eggsNotice then
+		return
+	end
+
+	local readyCount = 0
+	for eggModel in eggCards do
+		if IsEggReady(eggModel) then
+			readyCount += 1
+		end
+	end
+	NoticeCount.Set(eggsNotice, readyCount)
+end
+
 local function DestroyCard(eggModel: Model)
 	local card = eggCards[eggModel]
 	if card then
@@ -91,6 +113,8 @@ local function DestroyCard(eggModel: Model)
 		end
 		eggConnections[eggModel] = nil
 	end
+
+	RefreshNotice()
 end
 
 local function RenderCard(eggModel: Model, refs: { fill: Frame, timeLabel: TextLabel }, now: number)
@@ -129,8 +153,7 @@ local function AddEggCard(eggModel: Instance)
 	local eggName = eggModel:GetAttribute("EggName")
 	local eggPicture = card:FindFirstChild("EggPicture") :: ImageLabel?
 	if eggPicture then
-		local eggConfig = eggName and EggsConfig.Eggs[eggName]
-		eggPicture.Image = if eggConfig then eggConfig.Image else ""
+		eggPicture.Image = EggsConfig.GetEggImage(eggName, eggModel:GetAttribute("Mutation"))
 	end
 
 	if isReady then
@@ -177,6 +200,7 @@ local function AddEggCard(eggModel: Instance)
 
 	card.Parent = activeEggsList
 	eggCards[eggModel :: Model] = card
+	RefreshNotice()
 
 	eggConnections[eggModel :: Model] = {
 		-- Hooked for ready cards too, not just growing ones: a restored fully
@@ -280,6 +304,9 @@ end
 function GrowingEggsController.Start()
 	local mainFrames = UIRef.Await({ "Main", "Frames" })
 	BuildUI(mainFrames)
+	-- Before any plot is watched, so the first cards already count.
+	eggsNotice = UIRef.Await({ "HUD", "LeftIcons", "Eggs", "Main", "Notice" }) :: ImageLabel
+	RefreshNotice()
 
 	local plotsFolder = Workspace:WaitForChild("Functional"):WaitForChild("Spawns"):WaitForChild("Plots")
 

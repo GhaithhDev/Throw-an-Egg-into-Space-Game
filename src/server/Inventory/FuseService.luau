@@ -19,6 +19,7 @@ local Workspace = game:GetService("Workspace")
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local FuseConfig = require(ReplicatedStorage.Shared.Configs.FuseConfig)
+local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
@@ -36,7 +37,9 @@ local FuseService = {}
 
 local rng = Random.new()
 
-type FuseResult = { EggName: string, WeightKg: number, Roll: number }
+-- Mutation: the best mutation among the fused pets, which the egg keeps, so
+-- fusing never throws a mutation away.
+type FuseResult = { EggName: string, WeightKg: number, Roll: number, Mutation: string? }
 
 local function IsAtFuseStation(player: Player): boolean
 	local character = player.Character
@@ -81,6 +84,7 @@ local function OnFusePets(player: Player, animalIds: any): FuseResult?
 	end
 
 	local animalName: string? = nil
+	local mutation: string? = nil
 	local totalWeight = 0
 	local seen = {}
 	for _, animalId in animalIds do
@@ -99,6 +103,7 @@ local function OnFusePets(player: Player, animalIds: any): FuseResult?
 			return nil
 		end
 		animalName = entry.AnimalName
+		mutation = MutationsConfig.Best(mutation, MutationsConfig.Clean(entry.Mutation))
 
 		local weight = InventoryService.GetAnimalWeight(entry.AnimalName, entry.Scale)
 		if not weight then
@@ -123,10 +128,11 @@ local function OnFusePets(player: Player, animalIds: any): FuseResult?
 	for _, animalId in animalIds do
 		InventoryService.RemoveAnimal(player, animalId)
 	end
-	InventoryService.GrantEggAfter(player, eggName, eggScale, FuseConfig.REVEAL_DURATION + FuseConfig.REVEAL_GRANT_LAG)
+	InventoryService.GrantEggAfter(player, eggName, eggScale, FuseConfig.REVEAL_DURATION + FuseConfig.REVEAL_GRANT_LAG, mutation)
 
 	return {
 		EggName = eggName,
+		Mutation = mutation,
 		WeightKg = SpawnsEggsService.GetEggWeight(eggName, eggScale) or targetWeight,
 		Roll = roll,
 	}

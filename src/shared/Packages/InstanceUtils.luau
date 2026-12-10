@@ -55,6 +55,16 @@ function InstanceUtils.AwaitPath(root: Instance, path: { string }, label: string
 	return current
 end
 
+-- AwaitPath without the wait: the instance at the end of the chain of child
+-- names under `root`, or nil if any of them is missing right now.
+function InstanceUtils.FindPath(root: Instance, path: { string }): Instance?
+	local current: Instance? = root
+	for _, childName in path do
+		current = current and current:FindFirstChild(childName)
+	end
+	return current
+end
+
 -- Non-blocking AwaitPath: resolves on its own thread and runs `callback` once the
 -- whole path exists. Use this anywhere a yield would stall something else - above
 -- all module scope and Init, which init.client.luau runs synchronously, so one

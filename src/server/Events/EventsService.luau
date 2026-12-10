@@ -119,40 +119,6 @@ local function ClearEventLighting()
 	end
 end
 
-local function ApplyEventLighting(id: string)
-	local skyFolder = GetEventSkyFolder(id)
-	if not skyFolder then
-		return
-	end
-
-	-- Detached rather than destroyed so restoring puts back exactly what the
-	-- place had, whatever it was.
-	if not originalSky then
-		local sky = Lighting:FindFirstChildOfClass("Sky")
-		if sky then
-			originalSky = sky
-			sky.Parent = nil
-		end
-	end
-	if not originalAtmosphere then
-		local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
-		if atmosphere then
-			originalAtmosphere = atmosphere
-			atmosphere.Parent = nil
-		end
-	end
-
-	ClearEventLighting()
-	for _, child in skyFolder:GetChildren() do
-		if child:IsA("Sky") or child:IsA("Atmosphere") then
-			local clone = child:Clone()
-			clone:SetAttribute("EventLighting", true)
-			clone.Parent = Lighting
-		end
-	end
-	activeLightingId = id
-end
-
 local function RestoreOriginalLighting()
 	ClearEventLighting()
 	if originalSky then
@@ -164,6 +130,44 @@ local function RestoreOriginalLighting()
 		originalAtmosphere = nil
 	end
 	activeLightingId = nil
+end
+
+-- Detached rather than destroyed so restoring puts back exactly what the
+-- place had, whatever it was.
+local function DetachOriginal(className: string): Instance?
+	local original = Lighting:FindFirstChildOfClass(className)
+	if original then
+		original.Parent = nil
+	end
+	return original
+end
+
+local function ApplyEventLighting(id: string)
+	local skyFolder = GetEventSkyFolder(id)
+	if not skyFolder then
+		return
+	end
+
+	-- From the place's own lighting every time, and only what this event
+	-- brings is swapped out: switching from an event with a Sky and an
+	-- Atmosphere to one with just a Sky (Golden Hour ending under a UFO) must
+	-- give the place's Atmosphere back, not leave none.
+	RestoreOriginalLighting()
+	if skyFolder:FindFirstChildOfClass("Sky") then
+		originalSky = DetachOriginal("Sky") :: Sky?
+	end
+	if skyFolder:FindFirstChildOfClass("Atmosphere") then
+		originalAtmosphere = DetachOriginal("Atmosphere") :: Atmosphere?
+	end
+
+	for _, child in skyFolder:GetChildren() do
+		if child:IsA("Sky") or child:IsA("Atmosphere") then
+			local clone = child:Clone()
+			clone:SetAttribute("EventLighting", true)
+			clone.Parent = Lighting
+		end
+	end
+	activeLightingId = id
 end
 
 -- After an event ends, whichever remaining active event has a sky keeps the
@@ -245,7 +249,8 @@ function EventsService.StartEvent(id: string, durationSeconds: number?): boolean
 		warn(`EventsService: {id}Event.StartEvent failed - {err}`)
 	end
 
-	Notify.All("info", `{config.Name} has started!`)
+	-- The description says what the event does, so one toast is the whole announcement.
+	Notify.All("info", `{config.Name} has started! {config.Description}`)
 	return true
 end
 

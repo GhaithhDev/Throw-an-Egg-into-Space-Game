@@ -223,6 +223,7 @@ local function DropEgg(rig: Model, egg: Model?, spread: number?): string?
 	local eggScale = egg:GetAttribute("EggScale") or 1
 	local eggArea = egg:GetAttribute("Area")
 	local nestSlotIndex = egg:GetAttribute("NestSlotIndex")
+	local mutation = egg:GetAttribute("Mutation")
 	local dropPosition = GetGroundPosition(rig)
 
 	egg:Destroy()
@@ -234,7 +235,7 @@ local function DropEgg(rig: Model, egg: Model?, spread: number?): string?
 		-- than stacking them all on the same stud.
 		offset += pivot.RightVector * (spread * EggsConfig.DropSpread)
 	end
-	local droppedEgg = SpawnsEggsService.SpawnEgg(eggName, eggScale, dropPosition + offset, false, eggArea, EggsConfig.BABY_SCALE_FRACTION)
+	local droppedEgg = SpawnsEggsService.SpawnEgg(eggName, eggScale, dropPosition + offset, false, eggArea, EggsConfig.BABY_SCALE_FRACTION, mutation)
 	if droppedEgg then
 		if nestSlotIndex then
 			droppedEgg:SetAttribute("NestSlotIndex", nestSlotIndex)

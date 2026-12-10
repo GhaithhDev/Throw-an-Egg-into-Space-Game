@@ -11,6 +11,11 @@ GrowingEggsConfig.EDGE_PADDING = 3
 -- rejected.
 GrowingEggsConfig.MIN_EGG_GAP = .5
 
+-- Attribute on egg Tools and growing egg models: the egg's full-grown
+-- footprint radius in studs (SpawnsEggsService.GetEggFootprintRadius), so the
+-- placement preview can space eggs without the egg templates.
+GrowingEggsConfig.FOOTPRINT_RADIUS_ATTRIBUTE = "FootprintRadius"
+
 -- Place-down juice: jump up then fall/jiggle into its resting CFrame.
 GrowingEggsConfig.PLACE_JUMP_HEIGHT = 4
 GrowingEggsConfig.PLACE_JUMP_TIME = 0.15

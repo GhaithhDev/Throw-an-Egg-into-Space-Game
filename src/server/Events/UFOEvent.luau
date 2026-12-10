@@ -25,6 +25,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local UFOEventConfig = require(ReplicatedStorage.Shared.Configs.Events.UFOEventConfig)
 
 --//Modules
+local ClaimShowcase = require(ReplicatedStorage.Shared.Modules.ClaimShowcase)
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 
 --//Packages
@@ -177,6 +178,7 @@ local function GrantReward(player: Player, reward: number)
 	end
 	DataManager.Add(player, "Speed", reward)
 	TreadmillService.ApplySpeed(player)
+	ClaimShowcase.Speed(player, reward)
 	Notify.Send(player, "success", `Abducted! +{NumberFormat.Format(reward)} Speed`)
 end
 

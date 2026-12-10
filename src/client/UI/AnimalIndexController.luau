@@ -28,6 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 --//Configs
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
+local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local IndexConfig = require(ReplicatedStorage.Shared.Configs.IndexConfig)
 local BatsConfig = require(ReplicatedStorage.Shared.Configs.BatsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
@@ -36,10 +37,11 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local UIRef = require(script.Parent.UIRef)
+local NoticeCount = require(script.Parent.NoticeCount)
 local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
 
-local RARITIES = { "Common", "UnCommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Cosmic", "Eternal" }
+local RARITIES = EggsConfig.RARITY_ORDER
 
 local DISCOVERED_COLOR = Color3.new(1, 1, 1)
 local UNDISCOVERED_COLOR = Color3.new(0, 0, 0)
@@ -324,7 +326,7 @@ local function OnUnclaimedChanged()
 	local hasUnclaimed = unclaimedValue.Value > 0
 
 	if noticeImage then
-		noticeImage.Visible = hasUnclaimed
+		NoticeCount.Set(noticeImage, unclaimedValue.Value)
 	end
 	SetClaimAllReady(hasUnclaimed)
 	if animalIndexFrame.Visible then

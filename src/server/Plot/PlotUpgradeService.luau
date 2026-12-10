@@ -37,16 +37,16 @@ local PlotAssignment = require(ServerScriptService.Server.Plot.PlotAssignment)
 
 local PlotUpgradeService = {}
 
--- The next level's cost, for the "You can now upgrade your base!" cue - nil at
+-- The next level and its cost, for the "Base Upgrade!" cue - none at
 -- MAX_LEVEL so the "!" goes away for good.
-local function GetNextUpgrade(player: Player): (string?, number?)
+local function GetNextUpgrade(player: Player): { AffordabilityService.Candidate }
 	local currentLevel = DataManager.Get(player, "BaseLevel") or 1
-	if currentLevel >= BaseUpgradesConfig.MAX_LEVEL then
-		return nil
-	end
 	local nextLevel = currentLevel + 1
 	local levelConfig = BaseUpgradesConfig.Levels[nextLevel]
-	return tostring(nextLevel), levelConfig and levelConfig.UpgradeCost
+	if currentLevel >= BaseUpgradesConfig.MAX_LEVEL or not (levelConfig and levelConfig.UpgradeCost) then
+		return {}
+	end
+	return { { Id = tostring(nextLevel), Cost = levelConfig.UpgradeCost } }
 end
 
 local function OnRequestUpgrade(player: Player)
@@ -75,7 +75,7 @@ end
 
 function PlotUpgradeService.Start()
 	Net:Connect(RemoteConfig.Base.RequestUpgrade.Name, OnRequestUpgrade)
-	AffordabilityService.Register("BaseUpgrade", "You can now upgrade your base!", GetNextUpgrade)
+	AffordabilityService.Register("BaseUpgrade", GetNextUpgrade)
 end
 
 return PlotUpgradeService

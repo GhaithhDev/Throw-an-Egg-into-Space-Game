@@ -3,6 +3,7 @@ return {
 		Notify = { Name = "Notify", Type = "Event" },
 		Confetti = { Name = "Conffeti", Type = "Event"},
 		SecretEggSpawned = { Name = "SecretEggSpawned", Type = "Event" }, -- Server to all clients (eggName, areaName) - Secret or Eternal egg
+		ClaimShowcase = { Name = "ClaimShowcase", Type = "Event" }, -- Server to client (kind: ClaimShowcaseConfig.Kinds, value: amount or egg/animal name)
 	},
 
 	Monetization = {
@@ -47,8 +48,8 @@ return {
 		RequestRobuxPurchase = { Name = "RequestRobuxPurchase", Type = "Event" },
 		EquipItem = { Name = "EquipItem", Type = "Function" },
 
-		SellHoldingTool = { Name = "SellHoldingTool", Type = "Event"  },
-		SellAll = {Name = "SellAll", Type = "Event"}
+		-- A Function so the panel only plays the sell sound for a sale that went through.
+		SellSelected = { Name = "SellSelected", Type = "Function" }, -- (itemIds: {string}) -> boolean
 	},
 
 	Eggs = {
@@ -74,6 +75,13 @@ return {
 		FusePets = { Name = "FusePets", Type = "Function" },
 	},
 
+	Templates = {
+		-- Function (kind: "Animal" | "Egg", name, mutation?) -> boolean. True
+		-- once the model is in the player's PlayerGui.TemplateLoans folder
+		-- (TemplateLoansConfig), false for an unknown one.
+		RequestTemplate = { Name = "RequestTemplate", Type = "Function" },
+	},
+
 	Mount = {
 		Mount = { Name = "MountAnimal", Type = "Event" }, -- Client to server (animalId)
 		Dismount = { Name = "DismountAnimal", Type = "Event" }, -- Client to server
@@ -86,6 +94,33 @@ return {
 
 	Base = {
 		RequestUpgrade = { Name = "RequestBaseUpgrade", Type = "Event" }, -- Client to server
+	},
+
+	ShopGift = {
+		-- Client to server (giftId, targetUserId): buy a shop item for another
+		-- player in the server (ShopGiftConfig.Items).
+		Send = { Name = "ShopGiftSend", Type = "Event" },
+		-- Server to client (giftId, targetUserId): the gift went through, so the
+		-- picker closes.
+		Sent = { Name = "ShopGiftSent", Type = "Event" },
+	},
+
+	Offers = {
+		-- Client to server, no args: the daily deal's Buy button. The server
+		-- checks the offer and prompts its product.
+		BuyDailyDeal = { Name = "OffersBuyDailyDeal", Type = "Event" },
+	},
+
+	Affordability = {
+		-- Server to client (key, id): a Cash gain made something pricier affordable
+		-- (AffordabilityService -> NewItemPopupController).
+		NewAffordable = { Name = "NewAffordable", Type = "Event" },
+	},
+
+	MiniGames = {
+		StartFlappyRun = { Name = "StartFlappyRun", Type = "Event" }, -- Client to server, on a run's first flap
+		-- Function (pipes) -> { Reward, Best }?, nil when there was no run to finish.
+		FinishFlappyRun = { Name = "FinishFlappyRun", Type = "Function" },
 	},
 
 	FreeGifts = {
@@ -127,6 +162,8 @@ return {
 		RunCommand = { Name = "AdminRunCommand", Type = "Function" }, -- (command, args) -> ok, message
 		ResolveTarget = { Name = "AdminResolveTarget", Type = "Function" }, -- (name) -> resolution
 		GetStatus = { Name = "AdminGetStatus", Type = "Function" }, -- () -> isAdmin
+		-- Inspect / Server Info: (command, args) -> { Title, Lines } or nil, error
+		GetInfo = { Name = "AdminGetInfo", Type = "Function" },
 		AdminAnnouncement = { Name = "AdminAnnouncement", Type = "Event" },
 	},
 
@@ -186,11 +223,16 @@ return {
 	},
 
 	OfflineEarnings = {
-		-- Function () -> { Cash, Seconds }?, nil when there's nothing to claim.
+		-- Function () -> { Cash, Seconds, Boosted }?, nil when there's nothing to
+		-- claim. Boosted: a saved credit makes this claim pay x BOOST.MULTIPLIER.
 		GetStatus = { Name = "GetOfflineEarningsStatus", Type = "Function" },
 		-- Function () -> boolean success, so the popup can wait for the payout
 		-- before closing.
 		Claim = { Name = "ClaimOfflineEarnings", Type = "Function" },
+		-- Client to server: buy the boosted claim (opens the dev product prompt).
+		Boost = { Name = "BoostOfflineEarnings", Type = "Event" },
+		-- Server to client: the boosted claim was paid, so the popup closes.
+		Boosted = { Name = "OfflineEarningsBoosted", Type = "Event" },
 	},
 
 	Gifting = {

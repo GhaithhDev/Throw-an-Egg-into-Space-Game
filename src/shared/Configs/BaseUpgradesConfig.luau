@@ -2,6 +2,13 @@ local BaseUpgradesConfig = {}
 
 BaseUpgradesConfig.MAX_LEVEL = 15 -- matches ServerAssets.Plots.PlotLevel1..15
 
+-- Player attribute holding how many entries PlayerData.BaseAnimals has - the
+-- number AnimalCapacity is checked against. The table itself never replicates,
+-- and the plot's BaseAnimals folder undercounts while a base pet is ridden
+-- (its model leaves the base, its slot doesn't), so this is the client's only
+-- exact copy. Written by AnimalsService.SyncBaseAnimalCount.
+BaseUpgradesConfig.BASE_ANIMAL_COUNT_ATTRIBUTE = "BaseAnimalCount"
+
 -- UpgradeCost = Cash cost to upgrade INTO that level (level 1 has none - it's
 -- the starting level). AnimalCapacity = max entries PlayerData.BaseAnimals
 -- can hold at that level (enforced in AnimalsService.ValidatePlaceAnimal).

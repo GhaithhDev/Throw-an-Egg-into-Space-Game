@@ -2,6 +2,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local ClaimShowcase = require(ReplicatedStorage.Shared.Modules.ClaimShowcase)
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local GroupRewardsConfig = require(ReplicatedStorage.Shared.Configs.GroupRewardsConfig)
@@ -27,6 +28,7 @@ end
 
 local function rewardPlayer(player: Player)
 	DataManager.Add(player, "Speed", GroupRewardsConfig.SpeedRewardAmount)
+	ClaimShowcase.Speed(player, GroupRewardsConfig.SpeedRewardAmount)
 	Notify.Send(
 		player,
 		"success",

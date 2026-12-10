@@ -21,6 +21,7 @@ local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local BoostPassesConfig = require(ReplicatedStorage.Shared.Configs.BoostPassesConfig)
 local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
+local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local WorldConfig = require(ReplicatedStorage.Shared.Configs.WorldConfig)
@@ -28,6 +29,7 @@ local WorldConfig = require(ReplicatedStorage.Shared.Configs.WorldConfig)
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
+local MutationModels = require(ServerScriptService.Server.Templates.MutationModels)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
 --//Modules
@@ -45,7 +47,6 @@ local NestResetService = require(ServerScriptService.Server.World.NestResetServi
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
-local EggModels = ReplicatedStorage.Shared.Assets.Eggs
 local plotSpawns = Workspace:WaitForChild("Functional"):WaitForChild("Spawns"):WaitForChild("Plots")
 
 -- Offset is stored as plain X/Y/Z numbers, not a Vector3 - DataStores can
@@ -65,6 +66,9 @@ type GrowingEggData = {
 	StartTime: number,
 	Offset: { X: number, Y: number, Z: number },
 	OffsetIsLocal: boolean?,
+	-- A MutationsConfig name; the animal it hatches gets the same one. Nil for
+	-- a normal egg.
+	Mutation: string?,
 }
 
 local GrowingEggsService = {}
@@ -164,9 +168,9 @@ end
 -- growing egg in a player's own base isn't meant to be stealable. Spawns at
 -- `eggScale * scaleFraction` - the growth-scale system re-scales it upward
 -- from there over time (see SpawnGrowingEgg).
-local function SpawnBareEgg(eggName: string, eggScale: number, position: Vector3, scaleFraction: number): Model?
-	local template = EggModels:FindFirstChild(eggName)
-	if not template or not template:IsA("Model") then
+local function SpawnBareEgg(eggName: string, eggScale: number, position: Vector3, scaleFraction: number, mutation: string?): Model?
+	local template = MutationModels.GetEgg(eggName, mutation)
+	if not template then
 		return nil
 	end
 
@@ -175,6 +179,9 @@ local function SpawnBareEgg(eggName: string, eggScale: number, position: Vector3
 	eggModel:ScaleTo(eggScale * scaleFraction)
 	eggModel:SetAttribute("EggName", eggName)
 	eggModel:SetAttribute("EggScale", eggScale)
+	eggModel:SetAttribute(GrowingEggsConfig.FOOTPRINT_RADIUS_ATTRIBUTE, SpawnsEggsService.GetEggFootprintRadius(eggName, eggScale))
+	-- Read by AnimalsService.SpawnAnimalFromHatch when it hatches.
+	eggModel:SetAttribute("Mutation", mutation)
 
 	ModelUtils.DisableDescendantsCollision(eggModel, true)
 
@@ -703,7 +710,7 @@ function GrowingEggsService.SpawnGrowingEgg(
 	local readyTime = eggData.StartTime + growTime
 	local step, fraction = ComputeStep(eggData.StartTime, readyTime)
 
-	local eggModel = SpawnBareEgg(eggData.EggName, eggData.EggScale, restPosition, fraction)
+	local eggModel = SpawnBareEgg(eggData.EggName, eggData.EggScale, restPosition, fraction, MutationsConfig.Clean(eggData.Mutation))
 	if not eggModel then
 		return nil
 	end
@@ -819,6 +826,7 @@ local function ValidatePlaceEgg(player: Player, clickedPosition: Vector3)
 		StartTime = Workspace:GetServerTimeNow(),
 		Offset = { X = offset.X, Y = offset.Y, Z = offset.Z },
 		OffsetIsLocal = true,
+		Mutation = removed.Mutation,
 	}
 	growingEggs[eggId] = eggData
 
@@ -874,7 +882,7 @@ local function UpdateGrowingEgg(eggModel: Model, plotFolder: Instance)
 		if targetStep >= TOTAL_GROWTH_STEPS then
 			local player = Players:GetPlayerByUserId(plotFolder:GetAttribute(PlotConfig.OWNER_ATTRIBUTE))
 			if player then
-				Notify.Send(player, "info", `Your {eggModel:GetAttribute("EggName") or "egg"} is ready to hatch!`)
+				Notify.Send(player, "info", `Your {MutationsConfig.DisplayName(eggModel:GetAttribute("EggName") or "egg", eggModel:GetAttribute("Mutation"))} is ready to hatch!`)
 			end
 		end
 		return
@@ -1083,7 +1091,7 @@ function GrowingEggsService.Start(Services)
 		local eggModel = growingEggsFolder and FindGrowingEggModel(growingEggsFolder, eggId)
 		if plotFolder and eggModel then
 			SkipEggGrowthNow(plotFolder, player, eggId, eggModel)
-			Notify.Send(player, "success", `Your {eggModel:GetAttribute("EggName") or "egg"} is fully grown!`)
+			Notify.Send(player, "success", `Your {MutationsConfig.DisplayName(eggModel:GetAttribute("EggName") or "egg", eggModel:GetAttribute("Mutation"))} is fully grown!`)
 		end
 	end)
 

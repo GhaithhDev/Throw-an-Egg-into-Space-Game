@@ -49,6 +49,7 @@ SpeedCollect.Changed = changed.Event
 
 --//Cache
 local effect: any = nil
+local hidden = false -- SetHidden: gains made meanwhile land in the counter without a burst
 local localPlayer = Players.LocalPlayer
 
 local function SfxSound(name: string?): Sound?
@@ -78,6 +79,12 @@ end
 -- The Speed still flying toward the counter.
 function SpeedCollect.InFlightValue(): number
 	return if effect then effect:InFlightValue() else 0
+end
+
+-- Stops new bursts while a full-screen panel (the Flappy Bird mini game) is up;
+-- frames already flying just finish.
+function SpeedCollect.SetHidden(value: boolean)
+	hidden = value
 end
 
 function SpeedCollect.Start()
@@ -117,7 +124,7 @@ function SpeedCollect.Start()
 	speedValue:GetPropertyChangedSignal("Value"):Connect(function()
 		local delta = speedValue.Value - lastSpeed
 		lastSpeed = speedValue.Value
-		if delta > 0 then
+		if delta > 0 and not hidden then
 			local source, origin = SourceOf(onTreadmill)
 			if source then
 				local frames = math.max(source.Frames, 1)

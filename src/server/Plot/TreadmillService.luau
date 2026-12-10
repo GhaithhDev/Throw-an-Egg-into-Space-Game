@@ -149,8 +149,9 @@ local function ApplyWalkSpeed(player: Player)
 		return
 	end
 
-	local walkSpeed = WalkSpeedConfig.ComputeWalkSpeed(DataManager.Get(player, "Speed") or 1)
-		* GetCarrySpeedModifier(character)
+	-- An admin's Me-tab speed (AdminSelfCommands) replaces the whole figure.
+	local walkSpeed = player:GetAttribute("AdminWalkSpeed")
+		or WalkSpeedConfig.ComputeWalkSpeed(DataManager.Get(player, "Speed") or 1) * GetCarrySpeedModifier(character)
 
 	-- A stun owns the Humanoid's WalkSpeed until it hands back the snapshot it
 	-- took on the first hit, so writing it here would be undone on restore -
@@ -467,16 +468,16 @@ local function OnRequestUpgrade(player: Player)
 	AffordabilityService.Refresh(player, "TreadmillUpgrade")
 end
 
--- The next level's cost, for the "You can now upgrade your treadmill!" cue -
--- nil at MAX_LEVEL so the "!" goes away for good.
-local function GetNextUpgrade(player: Player): (string?, number?)
+-- The next level and its cost, for the "Treadmill Upgrade!" cue - none at
+-- MAX_LEVEL so the "!" goes away for good.
+local function GetNextUpgrade(player: Player): { AffordabilityService.Candidate }
 	local currentLevel = DataManager.Get(player, "TreadmillLevel") or 1
-	if currentLevel >= TreadmillConfig.MAX_LEVEL then
-		return nil
-	end
 	local nextLevel = currentLevel + 1
 	local levelConfig = TreadmillConfig.Levels[nextLevel]
-	return tostring(nextLevel), levelConfig and levelConfig.UpgradeCost
+	if currentLevel >= TreadmillConfig.MAX_LEVEL or not (levelConfig and levelConfig.UpgradeCost) then
+		return {}
+	end
+	return { { Id = tostring(nextLevel), Cost = levelConfig.UpgradeCost } }
 end
 
 function TreadmillService.Start(Services)
@@ -503,7 +504,7 @@ function TreadmillService.Start(Services)
 
 	Net:Connect(RemoteConfig.Treadmill.RequestUpgrade.Name, OnRequestUpgrade)
 	Net:Connect(RemoteConfig.Treadmill.RequestX2Boost.Name, OnRequestX2Boost)
-	AffordabilityService.Register("TreadmillUpgrade", "You can now upgrade your treadmill!", GetNextUpgrade)
+	AffordabilityService.Register("TreadmillUpgrade", GetNextUpgrade)
 
 	RunService.Heartbeat:Connect(Update)
 	task.spawn(function()

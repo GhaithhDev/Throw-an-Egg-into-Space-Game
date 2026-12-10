@@ -1,17 +1,22 @@
 --[[
 	TutorialController
 
-	Walks a new player through TutorialConfig.Sections, in order, showing the banner
-	(Main.Frames.Tutorial) and guiding them to each step's target with both the 3D
-	TutorialBeam (character -> target) and an ObjectiveIndicator arrow with the focus
-	overlay. The server (TutorialService) owns progress: it tells us which sections are
-	done over TutorialInfoUpdated and we show the first one that isn't.
+	Walks a new player through TutorialConfig.Sections, in order, showing the step
+	banner (TutorialBanner) and guiding them to each step's target with both a line
+	of arrows on the ground (GuideTrail, feet -> the floor under the target) and an
+	ObjectiveIndicator arrow with the focus overlay. The server (TutorialService) owns
+	progress: it tells us which sections are done over TutorialInfoUpdated and we show
+	the first one that isn't.
+
+	While a step is active the HUD is held away (HideHUDController), leaving only the
+	groups that step needs (TutorialConfig.KeepHUD). The banner steps aside while a
+	popup is open: then the spotlit button is the instruction.
 
 	Targets that can change under the player (nearest egg, the egg that's ready) are re-picked every TutorialConfig.TargetRefreshInterval seconds
 	from one RenderStepped loop, which also ticks the WaitEgg countdown.
 
 	The UI sections (BuyTrail, DailyReward) are "flows": while
-	their frame is closed the arrow + beam lead to the shop stand (DailyRewards has no
+	their frame is closed the arrow + guide line lead to the shop stand (DailyRewards has no
 	stand, so it is opened outright and reopened if closed early); once it is open the
 	3D pointer stops and UIHighlightController spotlights the button to press. When the
 	server marks the section done while the frame is still open, the X is spotlit
@@ -25,9 +30,6 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
---//References
-local tutorialBeam = ReplicatedStorage.Shared.Assets.Tutorial.TutorialBeam
-
 --//Configs
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TrailsConfig = require(ReplicatedStorage.Shared.Configs.TrailsConfig)
@@ -40,6 +42,8 @@ local TimeFormat = require(ReplicatedStorage.Shared.Packages.TimeFormat)
 --//Controllers
 local DailyRewardsController = require(script.Parent.DailyRewardsController)
 local GrowingEggGuiController = require(script.Parent.Parent.Eggs.GrowingEggGuiController)
+local GuideTrail = require(script.Parent.GuideTrail)
+local HideHUDController = require(script.Parent.HideHUDController)
 local ObjectiveIndicatorController = require(script.Parent.ObjectiveIndicatorController)
 local PopupController = require(script.Parent.PopupController)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
@@ -47,14 +51,22 @@ local TreadmillController = require(script.Parent.Parent.Plot.TreadmillControlle
 local UIHighlightController = require(script.Parent.UIHighlightController)
 local UIRef = require(script.Parent.UIRef)
 
+--//Modules
+local TutorialBanner = require(script.Parent.Tutorial.TutorialBanner)
+local TutorialSpots = require(script.Parent.Tutorial.TutorialSpots)
+
 local localPlayer = Players.LocalPlayer
 local sectionsOrder = TutorialConfig.Sections
+
+-- The key the tutorial holds the HUD away under (HideHUDController.SetHold).
+local HUD_HOLD = "Tutorial"
+-- What a step missing from TutorialConfig.KeepHUD keeps: one shared table, so
+-- SyncHUDHold can tell by identity whether the kept groups changed.
+local KEEP_NOTHING: { string } = {}
 
 local TutorialController = {}
 
 --//UI
-local tutorialFrame: Frame
-local tutorialText: TextLabel
 local framesFolder: Instance
 
 --//Cache
@@ -63,7 +75,8 @@ local activeTutorial: string? = nil
 local character: Model? = nil
 local renderConnection: RBXScriptConnection? = nil
 local playerBase: Instance? = nil
-local currentTarget: Instance? = nil -- what the beam and the indicator point at right now
+local currentTarget: Instance? = nil -- what the guide line and the indicator point at right now
+local heldKeep: { string }? = nil -- the HUD groups the tutorial's hold keeps; nil while it holds nothing
 local nextTargetRefresh = 0
 local reopenAt: number? = nil -- when a flow's self-opened frame gets reopened after being closed early
 local closing: { frame: Frame, connection: RBXScriptConnection }? = nil -- the close phase, while a done section's frame is still open
@@ -223,43 +236,15 @@ local function CloseButtonOf(frame: Instance): GuiObject?
 end
 
 ------------------------------------------------------------------------
--- Beam + indicator
+-- Guide line + indicator
 ------------------------------------------------------------------------
-
-local function ClearBeam()
-	local beam = character and character:FindFirstChild("TutorialBeam")
-	if beam then
-		beam:Destroy()
-	end
-end
-
-local function HookBeamTo(part: BasePart)
-	local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-	local rootAttachment = rootPart and rootPart:FindFirstChildWhichIsA("Attachment")
-	if not character or not rootAttachment then
-		return
-	end
-	local beam = character:FindFirstChild("TutorialBeam") or tutorialBeam:Clone()
-	beam.Parent = character
-	beam.Attachment0 = rootAttachment
-	beam.Attachment1 = part:FindFirstChildWhichIsA("Attachment") or Instance.new("Attachment", part)
-end
-
-local function PartOf(target: Instance): BasePart?
-	if target:IsA("BasePart") then
-		return target
-	elseif target:IsA("Model") then
-		return target.PrimaryPart or target:FindFirstChildWhichIsA("BasePart", true)
-	end
-	return nil
-end
 
 local function ClearTarget()
 	if currentTarget then
 		ObjectiveIndicatorController.Stop(currentTarget)
 		currentTarget = nil
 	end
-	ClearBeam()
+	GuideTrail.Hide()
 end
 
 local function ClearHighlight()
@@ -282,9 +267,9 @@ local function SetTarget(target: Instance?, sectionName: string, showBox: boolea
 		ShowBox = showBox,
 		Focus = true,
 	})
-	local part = PartOf(target)
-	if part then
-		HookBeamTo(part)
+	local goal = TutorialSpots.GroundUnder(target)
+	if goal then
+		GuideTrail.Show(goal)
 	end
 end
 
@@ -379,6 +364,12 @@ local function RefreshFlow(sectionName: string, flow: Flow)
 	SetHighlight(flow.Button(frame))
 end
 
+-- A popup's header and X sit under the banner, so it steps aside while one is
+-- open; the spotlit button (or X) is the instruction then.
+local function BannerShouldShow(): boolean
+	return activeTutorial ~= nil and not PopupController.IsAnyOpen()
+end
+
 local function RefreshTarget()
 	if closing then
 		return -- the X is spotlit; nothing else to point at until the frame closes
@@ -402,14 +393,15 @@ end
 ------------------------------------------------------------------------
 
 local function ShowSection(sectionName: string)
-	tutorialText.Text = TutorialConfig.Text[sectionName] or sectionName
-	tutorialFrame.Visible = true
+	TutorialBanner.ShowStep(sectionName, table.find(sectionsOrder, sectionName) or 1, #sectionsOrder)
+	TutorialBanner.SetVisible(BannerShouldShow())
 	nextTargetRefresh = 0
 	reopenAt = os.clock() -- a flow that opens its own frame does so right away
 	RefreshTarget()
 end
 
 local function Update()
+	TutorialBanner.SetVisible(BannerShouldShow()) -- every frame, so it's gone before a popup grows over it
 	local now = os.clock()
 	if now >= nextTargetRefresh then
 		nextTargetRefresh = now + TutorialConfig.TargetRefreshInterval
@@ -423,11 +415,28 @@ local function Update()
 			return -- no egg yet / billboard hasn't rendered; keep the static section text
 		end
 		if secondsLeft <= 0 then
-			tutorialText.Text = "Egg is ready!"
+			TutorialBanner.SetTitle(TutorialConfig.EggReadyText)
 		else
-			tutorialText.Text = `{TutorialConfig.Text.WaitEgg} {TimeFormat.FormatClock(secondsLeft)}`
+			TutorialBanner.SetTitle(`{TutorialConfig.Text.WaitEgg} {TimeFormat.FormatClock(secondsLeft)}`)
 		end
 	end
+end
+
+-- Holds the HUD away while a step is active, keeping that step's groups
+-- (TutorialConfig.KeepHUD). A hold's kept groups are fixed when it is taken, so
+-- a step that keeps different ones releases it and takes it again; both land in
+-- one frame, so the groups that stay hidden never come back in between. The
+-- hold also hides the Hide Gui icon and ignores Tab (HideGuiButtonController).
+local function SyncHUDHold()
+	local keep = if activeTutorial then TutorialConfig.KeepHUD[activeTutorial] or KEEP_NOTHING else nil
+	if keep == heldKeep then
+		return
+	end
+	HideHUDController.SetHold(HUD_HOLD, false)
+	if keep then
+		HideHUDController.SetHold(HUD_HOLD, true, keep)
+	end
+	heldKeep = keep
 end
 
 local function OnSectionCompleted()
@@ -441,9 +450,10 @@ local function OnSectionCompleted()
 
 	ClearTarget()
 	ClearHighlight()
+	SyncHUDHold()
 
 	if not activeTutorial then
-		tutorialFrame.Visible = false
+		TutorialBanner.SetVisible(false)
 		if renderConnection then
 			renderConnection:Disconnect()
 			renderConnection = nil
@@ -477,10 +487,9 @@ end
 -- The section is done but its frame is still up: spotlight the X and hold the next
 -- section until the frame closes (the X, walking out of the shop's zone, or a
 -- section change while we wait all count).
-local function EnterClosePhase(sectionName: string, frame: Frame)
+local function EnterClosePhase(frame: Frame)
 	ExitClosePhase()
 	ClearTarget()
-	tutorialText.Text = TutorialConfig.CloseText[sectionName] or TutorialConfig.Text[sectionName]
 	SetHighlight(CloseButtonOf(frame))
 	closing = {
 		frame = frame,
@@ -496,8 +505,7 @@ end
 function TutorialController.Start()
 	local mainGui = UIRef.Main()
 	framesFolder = mainGui:WaitForChild("Frames")
-	tutorialFrame = framesFolder:WaitForChild("Tutorial")
-	tutorialText = tutorialFrame:WaitForChild("TextLabel")
+	TutorialBanner.Await()
 
 	tutorialInfo = Net:RemoteFunction(RemoteConfig.Tutorial.GetTutorialData.Name):InvokeServer()
 	if not tutorialInfo then
@@ -511,7 +519,7 @@ function TutorialController.Start()
 	character = localPlayer.Character or localPlayer.CharacterAdded:Wait()
 	localPlayer.CharacterAdded:Connect(function(newCharacter)
 		character = newCharacter
-		-- the beam died with the old character; re-pick on the next tick
+		-- re-point from the new character on the next tick
 		ClearTarget()
 		nextTargetRefresh = 0
 	end)
@@ -526,7 +534,7 @@ function TutorialController.Start()
 		local flow = activeTutorial and newTutorialInfo[activeTutorial] and sectionFlows[activeTutorial]
 		local frame = flow and FlowFrame(flow)
 		if frame and frame.Visible then
-			EnterClosePhase(activeTutorial :: string, frame)
+			EnterClosePhase(frame)
 			return
 		end
 		SyncActiveSection()

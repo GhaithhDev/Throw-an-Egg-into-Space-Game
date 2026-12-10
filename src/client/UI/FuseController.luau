@@ -16,8 +16,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 --//Configs
-local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local FuseConfig = require(ReplicatedStorage.Shared.Configs.FuseConfig)
+local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
@@ -29,7 +29,8 @@ local UIRef = require(script.Parent.UIRef)
 
 local localPlayer = Players.LocalPlayer
 
-type PetEntry = { Id: string, Name: string, WeightKg: number }
+-- Name is the species (what fusing matches on); DisplayName adds the mutation.
+type PetEntry = { Id: string, Name: string, DisplayName: string, WeightKg: number, Image: string }
 
 local FuseController = {}
 
@@ -68,7 +69,13 @@ local function CollectPets()
 			local animalId = tool:IsA("Tool") and tool:GetAttribute("AnimalId")
 			local animalName = animalId and tool:GetAttribute("AnimalName")
 			if typeof(animalId) == "string" and typeof(animalName) == "string" then
-				pets[animalId] = { Id = animalId, Name = animalName, WeightKg = tool:GetAttribute("WeightKg") or 0 }
+				pets[animalId] = {
+					Id = animalId,
+					Name = animalName,
+					DisplayName = MutationsConfig.DisplayName(animalName, tool:GetAttribute("Mutation")),
+					Image = tool.TextureId,
+					WeightKg = tool:GetAttribute("WeightKg") or 0,
+				}
 			end
 		end
 	end
@@ -85,9 +92,8 @@ local function RenderSlots()
 	for index, slot in slots do
 		local pet = selected[index] and pets[selected[index]]
 		local picture = slot:FindFirstChild("AnimalPicture") :: ImageLabel
-		local petConfig = pet and AnimalsConfig.Pets[pet.Name]
 		picture.Visible = pet ~= nil
-		picture.Image = if petConfig then petConfig.Image else ""
+		picture.Image = if pet then pet.Image else ""
 		;(slot:FindFirstChild("AddButton") :: TextButton).Visible = pet == nil
 		;(slot:FindFirstChild("RemoveButton") :: TextButton).Visible = pet ~= nil
 		;(slot:FindFirstChild("Weight") :: TextLabel).Text = if pet then FormatKg(pet.WeightKg) else ""
@@ -150,14 +156,12 @@ local function RenderCards()
 
 	local species = SelectedSpecies()
 	for order, pet in sorted do
-		local petConfig = AnimalsConfig.Pets[pet.Name]
-
 		local card = cardTemplate:Clone()
 		card.Name = pet.Id
 		card.LayoutOrder = order
-		;(card:FindFirstChild("AnimalName") :: TextLabel).Text = pet.Name
+		;(card:FindFirstChild("AnimalName") :: TextLabel).Text = pet.DisplayName
 		;(card:FindFirstChild("Weight") :: TextLabel).Text = FormatKg(pet.WeightKg)
-		;(card:FindFirstChild("AnimalPicture") :: ImageLabel).Image = if petConfig then petConfig.Image else ""
+		;(card:FindFirstChild("AnimalPicture") :: ImageLabel).Image = pet.Image
 		;(card:FindFirstChild("Dim") :: Frame).Visible = species ~= nil and pet.Name ~= species
 		;(card:FindFirstChild("Select") :: TextButton).Activated:Connect(function()
 			PickPet(pet.Id)

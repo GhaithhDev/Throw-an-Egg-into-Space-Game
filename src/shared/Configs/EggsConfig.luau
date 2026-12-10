@@ -1,5 +1,8 @@
 local EggsConfig = {}
 
+-- Image is the egg's card icon. MutationImages (optional) holds the icon per
+-- mutation name; a mutation without one falls back to Image. Read both
+-- through GetEggImage.
 EggsConfig.Eggs = {
 
 	--GreenFields
@@ -7,62 +10,122 @@ EggsConfig.Eggs = {
 		Rarity = "Common",
 		GrowTime = 5,
 		Image = "rbxassetid://85034884977174",
+		MutationImages = {
+			Gold = "rbxassetid://105925364541774",
+			Diamond = "rbxassetid://108198639542636",
+			Rainbow = "rbxassetid://137087054878335",
+		},
 	},
 	["Pipi Avocado Egg"] = {
 		Rarity = "Common",
 		GrowTime = 5,
 		Image = "rbxassetid://129591990276759",
+		MutationImages = {
+			Gold = "rbxassetid://105888514074930",
+			Diamond = "rbxassetid://80155449337126",
+			Rainbow = "rbxassetid://118350987657062",
+		},
 	},
 	["Pipi Kiwi Egg"] = {
 		Rarity = "Common",
 		GrowTime = 6,
-		Image = "rbxassetid://80052599930668"
+		Image = "rbxassetid://80052599930668",
+		MutationImages = {
+			Gold = "rbxassetid://110662424244339",
+			Diamond = "rbxassetid://129443875040472",
+			Rainbow = "rbxassetid://81031061707296",
+		},
 	},
 	["CapyBara Egg"]  = {
 		Rarity = "UnCommon",
 		GrowTime = 8,
-		Image = "rbxassetid://109092310797915"
+		Image = "rbxassetid://109092310797915",
+		MutationImages = {
+			Gold = "rbxassetid://90494396572552",
+			Diamond = "rbxassetid://71017509544803",
+			Rainbow = "rbxassetid://88581150009974",
+		},
 	},
 	["Raccoon Egg"]  = {
 		Rarity = "UnCommon",
 		GrowTime = 10,
-		Image = "rbxassetid://127630326648553"
+		Image = "rbxassetid://127630326648553",
+		MutationImages = {
+			Gold = "rbxassetid://76902180735216",
+			Diamond = "rbxassetid://84214683863177",
+			Rainbow = "rbxassetid://75102757683314",
+		},
 	},
 	["Wolf Egg"]  = {
 		Rarity = "Rare",
 		GrowTime = 12,
-		Image = "rbxassetid://76404685720724"
+		Image = "rbxassetid://76404685720724",
+		MutationImages = {
+			Gold = "rbxassetid://135567919527602",
+			Diamond = "rbxassetid://72967629175076",
+			Rainbow = "rbxassetid://119679745881396",
+		},
 	},
 	--WetLands
 	["Goose Egg"] = {
 		Rarity = "Rare",
 		GrowTime = 20,
 		Image = "rbxassetid://110457552149286",
+		MutationImages = {
+			Gold = "rbxassetid://115625210671843",
+			Diamond = "rbxassetid://105898263191522",
+			Rainbow = "rbxassetid://110918404120380",
+		},
 	},
 	["Bombardino Crocodilo Egg"] = {
 		Rarity = "Rare",
 		GrowTime = 25,
 		Image = "rbxassetid://135747283244321",
+		MutationImages = {
+			Gold = "rbxassetid://97257409368975",
+			Diamond = "rbxassetid://89759444588316",
+			Rainbow = "rbxassetid://75842087234547",
+		},
 	},
 	["Bombombini Gusini Egg"] = {
 		Rarity = "Rare",
 		GrowTime = 30,
 		Image = "rbxassetid://92169554872556",
+		MutationImages = {
+			Gold = "rbxassetid://131589597174960",
+			Diamond = "rbxassetid://73367429075648",
+			Rainbow = "rbxassetid://78647822542173",
+		},
 	},
 	["Ruota Rana Egg"] = {
 		Rarity = "Epic",
 		GrowTime = 40,
 		Image = "rbxassetid://134769819333160",
+		MutationImages = {
+			Gold = "rbxassetid://115765741934693",
+			Diamond = "rbxassetid://90844058931915",
+			Rainbow = "rbxassetid://89716669475132",
+		},
 	},
 	["Turtle Egg"] = {
 		Rarity = "Epic",
 		GrowTime = 50,
 		Image = "rbxassetid://101100908981022",
+		MutationImages = {
+			Gold = "rbxassetid://80192548269957",
+			Diamond = "rbxassetid://82102006544304",
+			Rainbow = "rbxassetid://107098326647579",
+		},
 	},
 	["Frog Egg"] = {
 		Rarity = "Legendary",
 		GrowTime = 60,
 		Image = "rbxassetid://85582265533860",
+		MutationImages = {
+			Gold = "rbxassetid://93683370848370",
+			Diamond = "rbxassetid://94907295643889",
+			Rainbow = "rbxassetid://126733795970901",
+		},
 	},
 
 	--SandLands
@@ -70,319 +133,619 @@ EggsConfig.Eggs = {
 		Rarity = "Epic",
 		GrowTime = 40,
 		Image = "rbxassetid://109153965400545",
+		MutationImages = {
+			Gold = "rbxassetid://89398463950488",
+			Diamond = "rbxassetid://73077614962060",
+			Rainbow = "rbxassetid://106898398623382",
+		},
 	},
 	["Elephant Egg"] = {
 		Rarity = "Legendary",
 		GrowTime = 50,
 		Image = "rbxassetid://82054941309722",
+		MutationImages = {
+			Gold = "rbxassetid://113589465671085",
+			Diamond = "rbxassetid://104665922090065",
+			Rainbow = "rbxassetid://112087636149460",
+		},
 	},
 	["Fragilo Camilo Egg"] = {
 		Rarity = "Legendary",
 		GrowTime = 60,
 		Image = "rbxassetid://73678154157223",
+		MutationImages = {
+			Gold = "rbxassetid://127422114899980",
+			Diamond = "rbxassetid://79554978316004",
+			Rainbow = "rbxassetid://73284731094039",
+		},
 	},
 	["Spider Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 75,
 		Image = "rbxassetid://83263254418434",
+		MutationImages = {
+			Gold = "rbxassetid://138940736309085",
+			Diamond = "rbxassetid://73036418960140",
+			Rainbow = "rbxassetid://127706767638434",
+		},
 	},
 	["Lirili Larila Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 90,
 		Image = "rbxassetid://139878347485781",
+		MutationImages = {
+			Gold = "rbxassetid://82180884308774",
+			Diamond = "rbxassetid://77200492868937",
+			Rainbow = "rbxassetid://111136213299943",
+		},
 	},
 	["Scorpion Egg"] = {
 		Rarity = "Cosmic",
 		GrowTime = 120,
 		Image = "rbxassetid://87937450003667",
+		MutationImages = {
+			Gold = "rbxassetid://130835989179008",
+			Diamond = "rbxassetid://108012474286138",
+			Rainbow = "rbxassetid://82919161343574",
+		},
 	},
 
 	--WildWoods
 	["Tiger Egg"] = {
 		Rarity = "Secret",
 		GrowTime = 240,
-		Image = "rbxassetid://132945451887495"
+		Image = "rbxassetid://132945451887495",
+		MutationImages = {
+			Gold = "rbxassetid://79613600397865",
+			Diamond = "rbxassetid://81215067096066",
+			Rainbow = "rbxassetid://100775945361551",
+		},
 	},
 	["Orangutini Ananasini Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 90,
-		Image = "rbxassetid://81738919866853"
+		Image = "rbxassetid://81738919866853",
+		MutationImages = {
+			Gold = "rbxassetid://95563221055619",
+			Diamond = "rbxassetid://132005134869619",
+			Rainbow = "rbxassetid://102907599237831",
+		},
 	},
 	["Udin Din Din Dun Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 100,
-		Image = "rbxassetid://109701204252666"
+		Image = "rbxassetid://109701204252666",
+		MutationImages = {
+			Gold = "rbxassetid://137884356778556",
+			Diamond = "rbxassetid://127354837818701",
+			Rainbow = "rbxassetid://128335002894565",
+		},
 	},
 	["Pandaccini Bananini Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 120,
-		Image = "rbxassetid://70495401012652"
+		Image = "rbxassetid://70495401012652",
+		MutationImages = {
+			Gold = "rbxassetid://94993075936514",
+			Diamond = "rbxassetid://103644622402250",
+			Rainbow = "rbxassetid://89514885132505",
+		},
 	},
 	["Chimpanzini Bananini Egg"] = {
 		Rarity = "Cosmic",
 		GrowTime = 140,
-		Image = "rbxassetid://95661781807689"
+		Image = "rbxassetid://95661781807689",
+		MutationImages = {
+			Gold = "rbxassetid://122666877038220",
+			Diamond = "rbxassetid://71746473709610",
+			Rainbow = "rbxassetid://123620165062494",
+		},
 	},
 	["Big Foot Egg"] = {
 		Rarity = "Cosmic",
 		GrowTime = 160,
-		Image = "rbxassetid://139571075082785"
+		Image = "rbxassetid://139571075082785",
+		MutationImages = {
+			Gold = "rbxassetid://81047044584035",
+			Diamond = "rbxassetid://125284565159880",
+			Rainbow = "rbxassetid://76076334784230",
+		},
 	},
 
 	--FrozenLands
 	["Mammoth Egg"] = {
 		Rarity = "Cosmic",
 		GrowTime = 250,
-		Image = "rbxassetid://106450106755525"
+		Image = "rbxassetid://106450106755525",
+		MutationImages = {
+			Gold = "rbxassetid://103439321224462",
+			Diamond = "rbxassetid://107224329003181",
+			Rainbow = "rbxassetid://78327531638193",
+		},
 	},
 	["Frozen Tiger Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 150,
-		Image = "rbxassetid://112231323447522"
+		Image = "rbxassetid://112231323447522",
+		MutationImages = {
+			Gold = "rbxassetid://128092814208587",
+			Diamond = "rbxassetid://91785707497458",
+			Rainbow = "rbxassetid://85828505099924",
+		},
 	},
 	["Polar Bear Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 170,
-		Image = "rbxassetid://85790162566023"
+		Image = "rbxassetid://85790162566023",
+		MutationImages = {
+			Gold = "rbxassetid://71485646912221",
+			Diamond = "rbxassetid://123647423877659",
+			Rainbow = "rbxassetid://99642031111611",
+		},
 	},
 	["Penguin Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 190,
-		Image = "rbxassetid://116299823600031"
+		Image = "rbxassetid://116299823600031",
+		MutationImages = {
+			Gold = "rbxassetid://128417863718171",
+			Diamond = "rbxassetid://86562472300099",
+			Rainbow = "rbxassetid://80951961273463",
+		},
 	},
 	["Frozen Scorpion Egg"] = {
 		Rarity = "Cosmic",
 		GrowTime = 220,
-		Image = "rbxassetid://84092216640394"
+		Image = "rbxassetid://84092216640394",
+		MutationImages = {
+			Gold = "rbxassetid://113238596055420",
+			Diamond = "rbxassetid://111579092138862",
+			Rainbow = "rbxassetid://104665308492577",
+		},
 	},
 	["Yeti Egg"] = {
 		Rarity = "Secret",
 		GrowTime = 360,
-		Image = "rbxassetid://107918171175208"
+		Image = "rbxassetid://107918171175208",
+		MutationImages = {
+			Gold = "rbxassetid://73733114247107",
+			Diamond = "rbxassetid://103649567869752",
+			Rainbow = "rbxassetid://95716432887333",
+		},
 	},
 
 	--LavaLands
 	["Lava Frog Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 240,
-		Image = "rbxassetid://96536153138237"
+		Image = "rbxassetid://96536153138237",
+		MutationImages = {
+			Gold = "rbxassetid://129951829896064",
+			Diamond = "rbxassetid://138839836866828",
+			Rainbow = "rbxassetid://140292330515250",
+		},
 	},
 	["Lava Tiger Egg"] = {
 		Rarity = "Cosmic",
 		GrowTime = 270,
-		Image = "rbxassetid://85159863687501"
+		Image = "rbxassetid://85159863687501",
+		MutationImages = {
+			Gold = "rbxassetid://139674664701677",
+			Diamond = "rbxassetid://92616088739707",
+			Rainbow = "rbxassetid://78979316261299",
+		},
 	},
 	["Lava Spider Egg"] = {
 		Rarity = "Cosmic",
 		GrowTime = 300,
-		Image = "rbxassetid://111746676785378"
+		Image = "rbxassetid://111746676785378",
+		MutationImages = {
+			Gold = "rbxassetid://97210045634205",
+			Diamond = "rbxassetid://136247560238375",
+			Rainbow = "rbxassetid://139859263962744",
+		},
 	},
 	["Lava Scorpion Egg"] = {
 		Rarity = "Cosmic",
 		GrowTime = 340,
-		Image = "rbxassetid://75580298244795"
+		Image = "rbxassetid://75580298244795",
+		MutationImages = {
+			Gold = "rbxassetid://83154965223379",
+			Diamond = "rbxassetid://115003328840612",
+			Rainbow = "rbxassetid://101705985469344",
+		},
 	},
 	["Lava Mammoth Egg"] = {
 		Rarity = "Cosmic",
 		GrowTime = 380,
-		Image = "rbxassetid://80690133528199"
+		Image = "rbxassetid://80690133528199",
+		MutationImages = {
+			Gold = "rbxassetid://103266189887550",
+			Diamond = "rbxassetid://105612154323549",
+			Rainbow = "rbxassetid://82213351042604",
+		},
 	},
 	["Lava Turtle Egg"] = {
 		Rarity = "Secret",
 		GrowTime = 480,
-		Image = "rbxassetid://83998691430435"
+		Image = "rbxassetid://83998691430435",
+		MutationImages = {
+			Gold = "rbxassetid://98632072613626",
+			Diamond = "rbxassetid://80344022556874",
+			Rainbow = "rbxassetid://108080960426363",
+		},
 	},
 
 	--OceanDepths 
 	["PufferFish Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 300,
-		Image = "rbxassetid://103366139016103"
+		Image = "rbxassetid://103366139016103",
+		MutationImages = {
+			Gold = "rbxassetid://120100081014765",
+			Diamond = "rbxassetid://94595459239299",
+			Rainbow = "rbxassetid://82079125994485",
+		},
 	},
 	["Trippi Troppie Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 340,
-		Image = "rbxassetid://72843477064928"
+		Image = "rbxassetid://72843477064928",
+		MutationImages = {
+			Gold = "rbxassetid://81964295969631",
+			Diamond = "rbxassetid://99760009834371",
+			Rainbow = "rbxassetid://109895694612851",
+		},
 	},
 	["Bananita Dolphinita Egg"] = {
 		Rarity = "Cosmic",
 		GrowTime = 380,
-		Image = "rbxassetid://137316849182000"
+		Image = "rbxassetid://137316849182000",
+		MutationImages = {
+			Gold = "rbxassetid://134482908269414",
+			Diamond = "rbxassetid://111825446050362",
+			Rainbow = "rbxassetid://108354584527314",
+		},
 	},
 	["Tralalero Tralala Egg"] = {
 		Rarity = "Cosmic",
 		GrowTime = 430,
-		Image = "rbxassetid://117793640958086"
+		Image = "rbxassetid://117793640958086",
+		MutationImages = {
+			Gold = "rbxassetid://104672622845798",
+			Diamond = "rbxassetid://92238386306698",
+			Rainbow = "rbxassetid://84531752604214",
+		},
 	},
 	["MantaRay Egg"] = {
 		Rarity = "Secret",
 		GrowTime = 480,
-		Image = "rbxassetid://73655970046724"
+		Image = "rbxassetid://73655970046724",
+		MutationImages = {
+			Gold = "rbxassetid://109244314496029",
+			Diamond = "rbxassetid://120064944448360",
+			Rainbow = "rbxassetid://87875538826359",
+		},
 	},
 	["Kraken Egg"] = {
 		Rarity = "Eternal",
 		GrowTime = 600,
-		Image = "rbxassetid://111600213105624"
+		Image = "rbxassetid://111600213105624",
+		MutationImages = {
+			Gold = "rbxassetid://137341159712085",
+			Diamond = "rbxassetid://138649216819904",
+			Rainbow = "rbxassetid://81980904085391",
+		},
 	},
 
 	--AncientLands
 	["Dodo Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 420,
-		Image = "rbxassetid://77939202494729"
+		Image = "rbxassetid://77939202494729",
+		MutationImages = {
+			Gold = "rbxassetid://130418562240826",
+			Diamond = "rbxassetid://87070857841716",
+			Rainbow = "rbxassetid://74551678961458",
+		},
 	},
 	["Nuclearo Dinossauro Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 480,
-		Image = "rbxassetid://119660452680546"
+		Image = "rbxassetid://119660452680546",
+		MutationImages = {
+			Gold = "rbxassetid://74545533932170",
+			Diamond = "rbxassetid://98012814310771",
+			Rainbow = "rbxassetid://70611184009251",
+		},
 	},
 	["Pterodactyl Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 540,
-		Image = "rbxassetid://127770453201975"
+		Image = "rbxassetid://127770453201975",
+		MutationImages = {
+			Gold = "rbxassetid://96429303668823",
+			Diamond = "rbxassetid://138375663155305",
+			Rainbow = "rbxassetid://139655908161357",
+		},
 	},
 	["Stegosaurus Egg"] = {
 		Rarity = "Cosmic",
 		GrowTime = 600,
-		Image = "rbxassetid://80558211072293"
+		Image = "rbxassetid://80558211072293",
+		MutationImages = {
+			Gold = "rbxassetid://116538019667918",
+			Diamond = "rbxassetid://130436668958164",
+			Rainbow = "rbxassetid://135072974878740",
+		},
 	},
 	["Triceratops Egg"] = {
 		Rarity = "Secret",
 		GrowTime = 720,
-		Image = "rbxassetid://88578813898597"
+		Image = "rbxassetid://88578813898597",
+		MutationImages = {
+			Gold = "rbxassetid://70448955902693",
+			Diamond = "rbxassetid://122988147496819",
+			Rainbow = "rbxassetid://88433187593500",
+		},
 	},
 	["T-Rex Egg"] = {
 		Rarity = "Eternal",
 		GrowTime = 900,
-		Image = "rbxassetid://75108051831313"
+		Image = "rbxassetid://75108051831313",
+		MutationImages = {
+			Gold = "rbxassetid://80124378234387",
+			Diamond = "rbxassetid://127757433551913",
+			Rainbow = "rbxassetid://111295674027331",
+		},
 	},
 
 	--CosmicLands
 	["Meteor Axolotl Egg"] = {
 		Rarity = "Legendary",
 		GrowTime = 600,
-		Image = "rbxassetid://105615962689623"
+		Image = "rbxassetid://105615962689623",
+		MutationImages = {
+			Gold = "rbxassetid://79314989914462",
+			Diamond = "rbxassetid://82362140293055",
+			Rainbow = "rbxassetid://77131047878588",
+		},
 	},
 	["Nebula Owl Egg"] = {
 		Rarity = "Legendary",
 		GrowTime = 650,
-		Image = "rbxassetid://89338767130175"
+		Image = "rbxassetid://89338767130175",
+		MutationImages = {
+			Gold = "rbxassetid://89723206337035",
+			Diamond = "rbxassetid://74278034120388",
+			Rainbow = "rbxassetid://125430520077046",
+		},
 	},
 	["Moon Rabbit Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 700,
-		Image = "rbxassetid://140035771050347"
+		Image = "rbxassetid://140035771050347",
+		MutationImages = {
+			Gold = "rbxassetid://103541398998773",
+			Diamond = "rbxassetid://99382166808388",
+			Rainbow = "rbxassetid://82732659420315",
+		},
 	},
 	["Comet Fox Egg"] = {
 		Rarity = "Cosmic",
 		GrowTime = 750,
-		Image = "rbxassetid://75962638430351"
+		Image = "rbxassetid://75962638430351",
+		MutationImages = {
+			Gold = "rbxassetid://89872781801844",
+			Diamond = "rbxassetid://92367191051587",
+			Rainbow = "rbxassetid://124518986152110",
+		},
 	},
 	["Star Whale Egg"] = {
 		Rarity = "Secret",
 		GrowTime = 800,
-		Image = "rbxassetid://81992235471646"
+		Image = "rbxassetid://81992235471646",
+		MutationImages = {
+			Gold = "rbxassetid://128116053400992",
+			Diamond = "rbxassetid://85958969332231",
+			Rainbow = "rbxassetid://108002553190245",
+		},
 	},
 	["Saturn Turtle Egg"] = {
 		Rarity = "Eternal",
 		GrowTime = 900,
-		Image = "rbxassetid://125442912703333"
+		Image = "rbxassetid://125442912703333",
+		MutationImages = {
+			Gold = "rbxassetid://135951398332395",
+			Diamond = "rbxassetid://94548010952668",
+			Rainbow = "rbxassetid://123516639941446",
+		},
 	},
 
 	--CherryBlossom
 	["Spring Hedgehog Egg"] = {
 		Rarity = "Legendary",
 		GrowTime = 600,
-		Image = "rbxassetid://129488205774534"
+		Image = "rbxassetid://129488205774534",
+		MutationImages = {
+			Gold = "rbxassetid://82367878702855",
+			Diamond = "rbxassetid://79207026512437",
+			Rainbow = "rbxassetid://116736831831843",
+		},
 	},
 	["Cherry Crane Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 650,
-		Image = "rbxassetid://84120713232033"
+		Image = "rbxassetid://84120713232033",
+		MutationImages = {
+			Gold = "rbxassetid://134739921856231",
+			Diamond = "rbxassetid://75502801297278",
+			Rainbow = "rbxassetid://97884383578040",
+		},
 	},
 	["Petal Moth Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 700,
-		Image = "rbxassetid://100253185343591"
+		Image = "rbxassetid://100253185343591",
+		MutationImages = {
+			Gold = "rbxassetid://108011988204272",
+			Diamond = "rbxassetid://99820355040923",
+			Rainbow = "rbxassetid://106936344235522",
+		},
 	},
 	["Sakura Red Panda Egg"] = {
 		Rarity = "Cosmic",
 		GrowTime = 750,
-		Image = "rbxassetid://87951605126554"
+		Image = "rbxassetid://87951605126554",
+		MutationImages = {
+			Gold = "rbxassetid://137774280329374",
+			Diamond = "rbxassetid://129931430700157",
+			Rainbow = "rbxassetid://100153150173110",
+		},
 	},
 	["Blossom Deer Egg"] = {
 		Rarity = "Secret",
 		GrowTime = 800,
-		Image = "rbxassetid://135088688977814"
+		Image = "rbxassetid://135088688977814",
+		MutationImages = {
+			Gold = "rbxassetid://123184558617888",
+			Diamond = "rbxassetid://71188063269546",
+			Rainbow = "rbxassetid://119900659561813",
+		},
 	},
 	["Sakura Kitsune Egg"] = {
 		Rarity = "Eternal",
 		GrowTime = 900,
-		Image = "rbxassetid://102108832678600"
+		Image = "rbxassetid://102108832678600",
+		MutationImages = {
+			Gold = "rbxassetid://87148849480041",
+			Diamond = "rbxassetid://97726665731619",
+			Rainbow = "rbxassetid://129587290171594",
+		},
 	},
 
 	--Enchanted Mushroom Forest
 	["Mushroom Snail Egg"] = {
 		Rarity = "Legendary",
 		GrowTime = 600,
-		Image = "rbxassetid://111444981127607"
+		Image = "rbxassetid://111444981127607",
+		MutationImages = {
+			Gold = "rbxassetid://136089496565816",
+			Diamond = "rbxassetid://79431574623280",
+			Rainbow = "rbxassetid://139615086033647",
+		},
 	},
 	["GlowCap Frog Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 650,
-		Image = "rbxassetid://139421355137906"
+		Image = "rbxassetid://139421355137906",
+		MutationImages = {
+			Gold = "rbxassetid://119976219242382",
+			Diamond = "rbxassetid://106028150081023",
+			Rainbow = "rbxassetid://76030090761910",
+		},
 	},
 	["Spore Beetle Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 700,
-		Image = "rbxassetid://77849671133011"
+		Image = "rbxassetid://77849671133011",
+		MutationImages = {
+			Gold = "rbxassetid://134131099627254",
+			Diamond = "rbxassetid://133739503810058",
+			Rainbow = "rbxassetid://112651672955978",
+		},
 	},
 	["Bluecap Salamander Egg"] = {
 		Rarity = "Cosmic",
 		GrowTime = 750,
-		Image = "rbxassetid://99158458650456"
+		Image = "rbxassetid://99158458650456",
+		MutationImages = {
+			Gold = "rbxassetid://122591291676146",
+			Diamond = "rbxassetid://134853331650659",
+			Rainbow = "rbxassetid://137389893651221",
+		},
 	},
 	["Mushroom Bat Egg"] = {
 		Rarity = "Secret",
 		GrowTime = 800,
-		Image = "rbxassetid://79979132025197"
+		Image = "rbxassetid://79979132025197",
+		MutationImages = {
+			Gold = "rbxassetid://91831278842919",
+			Diamond = "rbxassetid://87821581873861",
+			Rainbow = "rbxassetid://119558176495966",
+		},
 	},
 	["Mushroom Golem Egg"] = {
 		Rarity = "Eternal",
 		GrowTime = 900,
-		Image = "rbxassetid://128624495220873"
+		Image = "rbxassetid://128624495220873",
+		MutationImages = {
+			Gold = "rbxassetid://111101412425492",
+			Diamond = "rbxassetid://109004625614804",
+			Rainbow = "rbxassetid://124171606974702",
+		},
 	},
 
 	--Stormpeak Highlands
 	["Storm Eagle Egg"] = {
 		Rarity = "Legendary",
 		GrowTime = 600,
-		Image = "rbxassetid://101862306714923"
+		Image = "rbxassetid://101862306714923",
+		MutationImages = {
+			Gold = "rbxassetid://75936064238494",
+			Diamond = "rbxassetid://82164656650299",
+			Rainbow = "rbxassetid://112093976039498",
+		},
 	},
 	["Thunder Deer Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 650,
-		Image = "rbxassetid://74505398966123"
+		Image = "rbxassetid://74505398966123",
+		MutationImages = {
+			Gold = "rbxassetid://71745334375175",
+			Diamond = "rbxassetid://74862827822378",
+			Rainbow = "rbxassetid://124408820753181",
+		},
 	},
 	["Lightining Lizard Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 700,
-		Image = "rbxassetid://113294739054708"
+		Image = "rbxassetid://113294739054708",
+		MutationImages = {
+			Gold = "rbxassetid://90587655948131",
+			Diamond = "rbxassetid://140287725081353",
+			Rainbow = "rbxassetid://129995091451942",
+		},
 	},
 	["Thunder Bear Egg"] = {
 		Rarity = "Cosmic",
 		GrowTime = 750,
-		Image = "rbxassetid://83309038999623"
+		Image = "rbxassetid://83309038999623",
+		MutationImages = {
+			Gold = "rbxassetid://73165794088589",
+			Diamond = "rbxassetid://121403002542571",
+			Rainbow = "rbxassetid://94783710048299",
+		},
 	},
 	["Cloud Lynx Egg"] = {
 		Rarity = "Secret",
 		GrowTime = 800,
-		Image = "rbxassetid://82783756339650"
+		Image = "rbxassetid://82783756339650",
+		MutationImages = {
+			Gold = "rbxassetid://118570650447056",
+			Diamond = "rbxassetid://96407555083308",
+			Rainbow = "rbxassetid://73854283369284",
+		},
 	},
 	["Storm Griffin Egg"] = {
 		Rarity = "Eternal",
 		GrowTime = 900,
-		Image = "rbxassetid://116979365160433"
+		Image = "rbxassetid://116979365160433",
+		MutationImages = {
+			Gold = "rbxassetid://127896256990268",
+			Diamond = "rbxassetid://98266528270482",
+			Rainbow = "rbxassetid://94726476431942",
+		},
 	}
 }
 
@@ -504,6 +867,14 @@ EggsConfig.AreaOrder = { "GreenFields", "WetLands", "SandLands", "WildWoods", "F
 
 -- Shared global scale-roll curve every egg's scale is rolled directly on - one
 -- difficulty curve and one luck knob for every egg, no per-egg range to tune.
+-- Every rarity, commonest first (the Index's tabs, the daily deal's pool).
+EggsConfig.RARITY_ORDER = { "Common", "UnCommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Cosmic", "Eternal" }
+
+-- A rarity's place in RARITY_ORDER (1 = Common), or 0 for an unknown one.
+function EggsConfig.RarityRank(rarity: string?): number
+	return rarity and table.find(EggsConfig.RARITY_ORDER, rarity) or 0
+end
+
 EggsConfig.GLOBAL_SCALE_MIN = 1
 EggsConfig.GLOBAL_SCALE_MAX = 100
 
@@ -678,6 +1049,15 @@ function EggsConfig.GetEggRarity(eggName: string): string | nil
 		end
 	end
 	warn(`egg {eggName} not found`)
+end
+
+-- The card icon for an egg with this mutation (nil for a normal one).
+function EggsConfig.GetEggImage(eggName: string?, mutation: string?): string
+	local egg = eggName and EggsConfig.Eggs[eggName]
+	if not egg then
+		return ""
+	end
+	return (mutation and egg.MutationImages and egg.MutationImages[mutation]) or egg.Image
 end
 
 return EggsConfig

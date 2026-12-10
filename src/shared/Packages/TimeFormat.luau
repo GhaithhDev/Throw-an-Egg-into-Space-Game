@@ -48,4 +48,26 @@ function TimeFormat.FormatClock(totalSeconds: number): string
 	return string.format("%02d:%02d", minutes, seconds)
 end
 
+-- Formats a number of seconds as a fixed-width clock that always shows the
+-- hours, e.g. 350 -> "00:05:50", 86399 -> "23:59:59". Floors fractions and
+-- treats negative input as zero.
+function TimeFormat.FormatClockLong(totalSeconds: number): string
+	local remaining = math.max(0, math.floor(totalSeconds))
+	return string.format("%02d:%02d:%02d", remaining // 3600, (remaining % 3600) // 60, remaining % 60)
+end
+
+-- Formats seconds left as a short countdown, rounding up so it reads 0:00
+-- only at the very end, e.g. 275.2 -> "4:36", 8 -> "0:08", 3661 -> "1:01:01".
+-- Negative input is treated as zero.
+function TimeFormat.FormatCountdown(totalSeconds: number): string
+	local remaining = math.max(0, math.ceil(totalSeconds))
+	local hours = remaining // 3600
+	local minutes = (remaining % 3600) // 60
+	local seconds = remaining % 60
+	if hours > 0 then
+		return string.format("%d:%02d:%02d", hours, minutes, seconds)
+	end
+	return string.format("%d:%02d", minutes, seconds)
+end
+
 return TimeFormat

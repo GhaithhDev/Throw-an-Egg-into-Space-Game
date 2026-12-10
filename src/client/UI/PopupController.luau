@@ -146,6 +146,11 @@ local function restingOf(frame: Frame): UDim2
 	return resting
 end
 
+-- Whether any registered panel is open right now.
+function PopupController.IsAnyOpen(): boolean
+	return currentOpenFrame ~= nil and currentOpenFrame.Visible
+end
+
 function PopupController.Open(frame: Frame)
 	ensureBlur()
 	if currentOpenFrame and currentOpenFrame ~= frame then

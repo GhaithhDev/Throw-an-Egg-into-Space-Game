@@ -81,6 +81,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local ReplicatedTween = require(ReplicatedStorage.Shared.Modules.ReplicatedTween)
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
+local MutationModels = require(ServerScriptService.Server.Templates.MutationModels)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Services
@@ -90,7 +91,6 @@ local CarryEggsService = require(ServerScriptService.Server.Eggs.CarryEggsServic
 local KnockbackService = require(ServerScriptService.Server.Combat.KnockbackService)
 local PainPointOffersService = require(ServerScriptService.Server.Monetization.PainPointOffersService)
 
-local EggGuardAssets = ReplicatedStorage.Shared.Assets.Animals
 local IceCrystalTemplate = ReplicatedStorage.Shared.Assets.IceCrystal -- Model whose PrimaryPart is the single crystal MeshPart
 
 local EggGuardsService = {}
@@ -554,13 +554,14 @@ local function deliverEggHome(state)
 	local eggScale = egg:GetAttribute("EggScale") or 1
 	local eggArea = egg:GetAttribute("Area") or state.area
 	local nestSlotIndex = egg:GetAttribute("NestSlotIndex")
+	local mutation = egg:GetAttribute("Mutation")
 
 	-- A guard only ever hauls the one egg it is retrieving, so claiming the
 	-- whole load is claiming just that one.
 	CarryEggsService.ClaimCarriedEggs(state.model)
 	egg:Destroy()
 
-	AreaEggsService.RestockNest(eggArea, nestSlotIndex, eggName, eggScale)
+	AreaEggsService.RestockNest(eggArea, nestSlotIndex, eggName, eggScale, mutation)
 end
 
 ------------------------------------------------------------------------
@@ -962,12 +963,29 @@ local function getAgentHeight(model: Model)
 	return model:GetExtentsSize().Y
 end
 
-local function spawnEggGuardAt(part: BasePart)
-	local template = EggGuardAssets:FindFirstChild(part.Name)
-	if not template or not template:IsA("Model") then
-		warn(`EggGuardsService: "{part.Name}" has no matching template under Assets.EggGuard - skipping`)
+-- Stamped on the template rather than the spawned guard, so every clone
+-- carries the measurements from its first replication. Measured here, on the
+-- unposed template, because a live guard is first seen lying in its Sleep pose.
+local function stampAlertMeasurements(template: Model)
+	if template:GetAttribute(EggGuardsConfig.ALERT_BOUNDS_SIZE_ATTRIBUTE) ~= nil then
 		return
 	end
+	local root = template.PrimaryPart
+	if not root then
+		return
+	end
+	local _, boundsSize = template:GetBoundingBox()
+	template:SetAttribute(EggGuardsConfig.ALERT_ROOT_TO_TOP_ATTRIBUTE, ModelUtils.GetModelTop(template).Y - root.Position.Y)
+	template:SetAttribute(EggGuardsConfig.ALERT_BOUNDS_SIZE_ATTRIBUTE, boundsSize)
+end
+
+local function spawnEggGuardAt(part: BasePart)
+	local template = MutationModels.GetAnimal(part.Name)
+	if not template then
+		warn(`EggGuardsService: "{part.Name}" has no matching template under ServerStorage.ServerAssets.Animals - skipping`)
+		return
+	end
+	stampAlertMeasurements(template)
 
 	local area = part:GetAttribute("Area")
 	if not area then

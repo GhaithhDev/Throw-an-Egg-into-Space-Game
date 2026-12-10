@@ -24,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local BaseUpgradesConfig = require(ReplicatedStorage.Shared.Configs.BaseUpgradesConfig)
 local MountConfig = require(ReplicatedStorage.Shared.Configs.MountConfig)
+local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
@@ -137,13 +138,12 @@ local function CreateCard(animalId: string, animalName: string, model: Instance)
 	local card = cardTemplate:Clone()
 	card.Name = animalId
 	card.Visible = true
+	local mutation = model:GetAttribute("Mutation")
 
 	local animalNameLabel = card:FindFirstChild("AnimalName") :: TextLabel?
 	if animalNameLabel then
-		animalNameLabel.Text = animalName
+		animalNameLabel.Text = MutationsConfig.DisplayName(animalName, mutation)
 	end
-
-	local petConfig = AnimalsConfig.Pets[animalName]
 
 	BindMoneyLabel(animalId, card, model)
 
@@ -166,7 +166,7 @@ local function CreateCard(animalId: string, animalName: string, model: Instance)
 
 	local animalPicture = card:FindFirstChild("AnimalPicture") :: ImageLabel?
 	if animalPicture then
-		animalPicture.Image = if petConfig then petConfig.Image else ""
+		animalPicture.Image = AnimalsConfig.GetAnimalImage(animalName, mutation)
 	end
 
 	local actionFrame = card:FindFirstChild("UnEquip")

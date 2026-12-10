@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsConfig)
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
+local MutationLabel = require(ReplicatedStorage.Shared.Packages.MutationLabel)
 local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 local TimeFormat = require(ReplicatedStorage.Shared.Packages.TimeFormat)
 
@@ -54,7 +55,7 @@ local function TrackEgg(eggModel: Model)
 	billboard.StudsOffset = Vector3.new(0,distanceToTop,0)
 	billboard.Enabled = not eggModel:GetAttribute("IsHatching")
 
-	billboard.Frame.EggName.Text = eggModel.Name
+	MutationLabel.Apply(billboard.Frame.EggName, eggModel.Name, eggModel:GetAttribute("Mutation"))
 	local eggRarity = EggsConfig.GetEggRarity(eggModel.Name)
 	if eggRarity then
 		billboard.Frame.Rarity.Text = eggRarity

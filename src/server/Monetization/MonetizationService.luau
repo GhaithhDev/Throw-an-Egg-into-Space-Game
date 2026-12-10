@@ -14,6 +14,30 @@ local SAVE_CONFIRM_TIMEOUT = 10 -- seconds to wait for a durable save before ask
 
 local MonetizationService = {}
 
+-- Prompts still on their way, per player: [productId] = os.clock() deadline
+-- (IsPurchasePending). Set when a prompt opens, pushed out to RECEIPT_WAIT on
+-- a purchase, cleared on a cancel, the receipt or the player leaving.
+local pendingPurchases: { [Player]: { [number]: number } } = {}
+-- When each product's last receipt was paid, per player: the receipt can land
+-- before Roblox says the prompt finished, and then there's nothing to wait for.
+local paidAt: { [Player]: { [number]: number } } = {}
+local PENDING = MonetizationConfig.PendingPurchase
+
+local function setPending(player: Player, productId: number, seconds: number?)
+	local mine = pendingPurchases[player]
+	if not seconds then
+		if mine then
+			mine[productId] = nil
+		end
+		return
+	end
+	if not mine then
+		mine = {}
+		pendingPurchases[player] = mine
+	end
+	mine[productId] = os.clock() + seconds
+end
+
 -- Dynamically registered by feature services (e.g. TeleportService) at their own
 local consumableHandlers: { [number]: (Player, any) -> () } = {}
 
@@ -24,7 +48,7 @@ local consumableConfirmsSave: { [number]: boolean } = {}
 -- service can react to the same grant.
 local passGrantedHandlers: { [string]: { (Player) -> () } } = {}
 
--- Ownership keys are namespaced by category ("Treadmills_Gold", "Trails_Ember")
+-- Ownership keys are namespaced by category ("Boosts_Money2x", "Trails_Green")
 -- so the same bare pass name can be reused across categories without colliding
 -- in the flat OwnedPasses store.
 local function buildOwnedKey(category: string, passId: string): string
@@ -59,7 +83,7 @@ local function firePassGranted(player: Player, category: string, passId: string)
 	end
 end
 
--- Plain (non-save-confirmed) grant for non-Robux paths (e.g. a Wins purchase)
+-- Plain (non-save-confirmed) grant for non-Robux paths (e.g. an admin grant)
 -- where the durability guarantees grantPassAndConfirmSave exists for aren't
 -- needed - there's no real-money charge to protect against a lost grant.
 function MonetizationService.GrantPass(player: Player, category: string, passId: string)
@@ -75,13 +99,13 @@ end
 -- opens can fire PromptProductPurchaseFinished, which is the one thing that
 -- takes the client's loading overlay back down - announcing it first meant a
 -- prompt that never opened left the player's screen dimmed for the session.
--- Every caller already screens out 0 placeholders; this is the backstop for the
--- ones reading MonetizationConfig straight (GrowingEggsService) and for ids
--- Roblox itself refuses.
-function MonetizationService.PromptPurchaseById(player: Player, productId: number)
+-- Every caller already screens out 0 placeholders; this is the backstop for
+-- any that read MonetizationConfig straight and for ids Roblox itself refuses.
+-- True if the prompt was asked for.
+function MonetizationService.PromptPurchaseById(player: Player, productId: number): boolean
 	if typeof(productId) ~= "number" or productId <= 0 then
 		warn(`MonetizationService: PromptPurchaseById called with an invalid ProductId ({tostring(productId)}) - ignoring`)
-		return
+		return false
 	end
 
 	local ok, err = pcall(function()
@@ -89,10 +113,21 @@ function MonetizationService.PromptPurchaseById(player: Player, productId: numbe
 	end)
 	if not ok then
 		warn(`MonetizationService: PromptProductPurchase failed for ProductId {productId} - {err}`)
-		return
+		return false
 	end
 
 	Net:RemoteEvent("ShowPurchaseLoading"):FireClient(player, productId)
+	setPending(player, productId, PENDING.PROMPT_TIMEOUT)
+	return true
+end
+
+-- Whether a prompt for this product is still open for the player, or was
+-- bought and its receipt hasn't been paid yet. A one-off offer refuses a new
+-- prompt meanwhile, so a quick second press can't charge twice.
+function MonetizationService.IsPurchasePending(player: Player, productId: number): boolean
+	local mine = pendingPurchases[player]
+	local deadline = mine and mine[productId]
+	return deadline ~= nil and os.clock() < deadline
 end
 
 -- Registers a fulfillment callback for a raw Developer Product ID, called once
@@ -139,6 +174,14 @@ local function confirmSaved(profile): boolean
 	connection:Disconnect()
 
 	return saved
+end
+
+-- For a receipt that writes another player's profile too (a gift): blocks
+-- (bounded) until that player's profile reports a durable save. False if it
+-- couldn't be confirmed.
+function MonetizationService.ConfirmSaved(player: Player): boolean
+	local profile = DataManager.Profiles[player]
+	return profile ~= nil and confirmSaved(profile)
 end
 
 -- Grants the pass in-memory (idempotent), then blocks (bounded) until the
@@ -227,6 +270,9 @@ local function processReceipt(receiptInfo)
 		-- register with confirmSave and take the branch below instead.
 		DataManager.AddToList(player, PROCESSED_PURCHASES_KEY, receiptInfo.PurchaseId)
 		consumableHandler(player, receiptInfo)
+		setPending(player, receiptInfo.ProductId, nil)
+		paidAt[player] = paidAt[player] or {}
+		paidAt[player][receiptInfo.ProductId] = os.clock()
 
 		if consumableConfirmsSave[receiptInfo.ProductId] then
 			local profile = DataManager.Profiles[player]
@@ -248,6 +294,20 @@ local function processReceipt(receiptInfo)
 end
 
 function MonetizationService.Start()
+	MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number, productId: number, isPurchased: boolean)
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			-- Bought: wait (bounded) for the receipt, unless it was already
+			-- paid; cancelled: free at once.
+			local paid = paidAt[player] and paidAt[player][productId]
+			local alreadyPaid = paid ~= nil and os.clock() - paid < PENDING.RECEIPT_WAIT
+			setPending(player, productId, if isPurchased and not alreadyPaid then PENDING.RECEIPT_WAIT else nil)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		pendingPurchases[player] = nil
+		paidAt[player] = nil
+	end)
 	for _, category in MonetizationConfig.GamePasses do
 		for passId, productId in category do
 			if productId == 0 then

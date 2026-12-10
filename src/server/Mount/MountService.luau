@@ -23,6 +23,7 @@ local MountConfig = require(ReplicatedStorage.Shared.Configs.MountConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
+local MutationModels = require(ServerScriptService.Server.Templates.MutationModels)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
@@ -37,7 +38,6 @@ local DataManager = require(ServerScriptService.Server.Data.Manager)
 local AnimalsService
 local TreadmillService
 
-local AnimalModels = ReplicatedStorage.Shared.Assets.Animals
 
 local MOUNT_COOLDOWN = 0.5
 
@@ -79,9 +79,9 @@ end
 -- ridden pet comes out the size it is standing in the base. The Humanoid goes
 -- afterwards - a second one under the character breaks movement - and an
 -- AnimationController takes over driving the Motor6Ds.
-local function BuildMountModel(animalName: string, scale: number): (Model?, BasePart?)
-	local template = AnimalModels:FindFirstChild(animalName)
-	if not template or not template:IsA("Model") then
+local function BuildMountModel(animalName: string, scale: number, mutation: any?): (Model?, BasePart?)
+	local template = MutationModels.GetAnimal(animalName, mutation)
+	if not template then
 		return nil, nil
 	end
 
@@ -226,7 +226,7 @@ function MountService.Mount(player: Player, animalId: string)
 		return
 	end
 
-	local model, animalRoot = BuildMountModel(data.AnimalName, data.Scale)
+	local model, animalRoot = BuildMountModel(data.AnimalName, data.Scale, data.Mutation)
 	if not (model and animalRoot) then
 		return
 	end

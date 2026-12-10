@@ -30,6 +30,19 @@ local Template = {
 
 	TutorialCompleted = false,
 
+	-- Most pipes passed in one Flappy Bird run (MiniGamesService).
+	FlappyBest = 0,
+
+	-- The shop gift being bought ({ UserId, GiftId }, ShopGiftService), so its
+	-- receipt knows who it's for; {} when none.
+	PendingShopGift = {},
+
+	-- The daily deal (DailyDealService): the UTC day number of the last deal
+	-- bought, and of the one being bought (its receipt pays that day's deal,
+	-- even if it lands after midnight).
+	DailyDealBoughtDay = 0,
+	DailyDealPendingDay = 0,
+
 	-- Days claimed in the current 7-day cycle (0..7) and os.time() of the last
 	-- claim (0 = never). Both scalar so they replicate to Player.PlayerData.
 	DailyRewardStreak = 0,
@@ -40,6 +53,9 @@ local Template = {
 	LastOnlineAt = 0,
 	PendingOfflineCash = 0,
 	PendingOfflineSeconds = 0,
+	-- Bought boosts with nothing to boost yet; each makes the next offline
+	-- claim pay x OfflineEarningsConfig.BOOST.MULTIPLIER.
+	OfflineBoostCredits = 0,
 
 	-- { { Id, Reward } } won but not yet paid - paid as the spin strip lands,
 	-- or on the next join if the player left first.

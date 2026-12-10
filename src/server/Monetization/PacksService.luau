@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local ClaimShowcase = require(ReplicatedStorage.Shared.Modules.ClaimShowcase)
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local PacksConfig = require(ReplicatedStorage.Shared.Configs.PacksConfig)
@@ -34,19 +35,28 @@ local TreadmillService
 
 local function grantMoneyPack(player: Player, amount: number)
 	CurrencyService.Add(player, amount)
-	Notify.Send(player, "success", `+{NumberFormat.Format(amount)} Cash!`)
 end
 
 local function grantSpeedPack(player: Player, amount: number)
 	DataManager.Add(player, "Speed", amount)
 	TreadmillService.ApplySpeed(player)
-	Notify.Send(player, "success", `+{NumberFormat.Format(amount)} Speed!`)
+	ClaimShowcase.Speed(player, amount)
 end
 
 local SECTIONS = {
-	Money = { Entries = PacksConfig.Money, ProductsKey = "MoneyPack", Grant = grantMoneyPack },
-	Speed = { Entries = PacksConfig.Speed, ProductsKey = "SpeedPack", Grant = grantSpeedPack },
+	Money = { Entries = PacksConfig.Money, ProductsKey = "MoneyPack", Grant = grantMoneyPack, Unit = "Cash" },
+	Speed = { Entries = PacksConfig.Speed, ProductsKey = "SpeedPack", Grant = grantSpeedPack, Unit = "Speed" },
 }
+
+-- Pays pack `index` of `packType` ("Money" / "Speed") at this player's own
+-- progress, with no toast, and returns what it paid and its unit ("Cash" /
+-- "Speed"). Shared by purchases and shop gifts (ShopGiftService).
+function PacksService.Grant(player: Player, packType: string, index: number): (number, string)
+	local section = SECTIONS[packType]
+	local amount = PacksConfig.GetAmount(packType, index, RewardsService.GetProgress(player)) or 0
+	section.Grant(player, amount)
+	return amount, section.Unit
+end
 
 local function onRequestPackPurchase(player: Player, packType: string, index: number)
 	local section = SECTIONS[packType]
@@ -85,7 +95,8 @@ function PacksService.Start(Services)
 		for index, productId in products do
 			if section.Entries[index] and productId ~= 0 then
 				MonetizationService.RegisterConsumable(productId, function(player: Player)
-					section.Grant(player, PacksConfig.GetAmount(packType, index, RewardsService.GetProgress(player)))
+					local amount, unit = PacksService.Grant(player, packType, index)
+					Notify.Send(player, "success", `+{NumberFormat.Format(amount)} {unit}!`)
 				end)
 			end
 		end

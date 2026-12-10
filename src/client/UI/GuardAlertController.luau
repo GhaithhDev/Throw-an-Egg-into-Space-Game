@@ -29,11 +29,12 @@
 	object-space StudsOffset so an animation-tilted root can't swing it
 	sideways.
 
-	Both measurements come from the species template in Shared/Assets/Animals,
-	not the live rig: the live rig is in its Sleep pose when first seen, and a
+	Both measurements come from the species template, stamped on the guard as
+	attributes by EggGuardsService (EggGuardsConfig.ALERT_*_ATTRIBUTE), not
+	the live rig: the live rig is in its Sleep pose when first seen, and a
 	lying-down pose reads shorter than the standing/running one - measured
 	live, the mark would sink into the head the moment the guard stands up.
-	The live rig is only the fallback for a guard with no template.
+	The live rig is only the fallback for a guard without the attributes.
 
 	Streaming: the guard Model persists on the client but its parts come and
 	go with distance (the far-area guards have no HumanoidRootPart at all
@@ -54,6 +55,7 @@ local EggGuardsConfig = require(ReplicatedStorage.Shared.Configs.EggGuardsConfig
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 local InstanceUtils = require(ReplicatedStorage.Shared.Packages.InstanceUtils)
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
+local NoticeBillboard = require(ReplicatedStorage.Shared.Packages.NoticeBillboard)
 
 --//Cache
 -- Resolved on first use, not at module scope: init.client.luau requires every
@@ -66,16 +68,6 @@ local function AnimalNoticeTemplate(): Instance
 	end
 	return animalNoticeTemplate :: Instance
 end
--- Resolved on first use, not at module scope: init.client.luau requires every
--- controller synchronously, so a wait out here stalls every controller queued
--- behind this one until the asset replicates.
-local animalTemplates: Instance? = nil
-local function AnimalTemplates(): Instance
-	if not animalTemplates then
-		animalTemplates = InstanceUtils.AwaitPath(ReplicatedStorage, { "Shared", "Assets", "Animals" }, "GuardAlert")
-	end
-	return animalTemplates :: Instance
-end
 
 local ALERT_MODES = { WakingUp = true, Chasing = true }
 
@@ -83,15 +75,17 @@ local GuardAlertController = {}
 
 -- Rest-pose measurements of a guard: how far the top of its bounding box sits
 -- above its root part's centre, and the bounding box size itself. Prefers the
--- species template (see header); `root` is only needed for the live fallback.
+-- stamped template measurements (see header); `root` is only needed for the
+-- live fallback.
 local function MeasureGuard(guard: Model, root: BasePart): (number, Vector3)
-	local template = AnimalTemplates():FindFirstChild(guard.Name)
-	local model: Model = if template and template:IsA("Model") and template.PrimaryPart then template else guard
-	local modelRoot: BasePart = model.PrimaryPart or root
+	local rootToTop = guard:GetAttribute(EggGuardsConfig.ALERT_ROOT_TO_TOP_ATTRIBUTE)
+	local boundingSize = guard:GetAttribute(EggGuardsConfig.ALERT_BOUNDS_SIZE_ATTRIBUTE)
+	if typeof(rootToTop) == "number" and typeof(boundingSize) == "Vector3" then
+		return rootToTop, boundingSize
+	end
 
-	local _, boundingSize = model:GetBoundingBox()
-	local rootToTop = ModelUtils.GetModelTop(model).Y - modelRoot.Position.Y
-	return rootToTop, boundingSize
+	local _, liveSize = guard:GetBoundingBox()
+	return ModelUtils.GetModelTop(guard).Y - root.Position.Y, liveSize
 end
 
 -- Returns the billboard and the UIScale the pop-in drives. The UIScale is put
@@ -109,8 +103,8 @@ local function BuildNotice(guard: Model, root: BasePart): (BillboardGui, UIScale
 	)
 	local gap = side * EggGuardsConfig.ALERT_NOTICE_GAP_FRACTION
 
-	local notice = AnimalNoticeTemplate():Clone()
-	notice.Size = UDim2.fromScale(side, side) -- Scale = studs
+	local notice = AnimalNoticeTemplate():Clone() :: BillboardGui
+	NoticeBillboard.FitCanvas(notice, side)
 	-- The template's authored StudsOffset was for whatever it was last adorned
 	-- to; the whole placement is recomputed from this guard's own bounds.
 	notice.StudsOffset = Vector3.zero

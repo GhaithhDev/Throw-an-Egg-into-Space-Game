@@ -95,6 +95,9 @@ local focusTarget: Target? = nil -- the indicator the overlay follows
 local focusShown = false
 local focusTweens: { Tween } = {}
 
+-- SetHidden's state, applied to the ScreenGui whenever it's there.
+local hidden = false
+
 local CORNER_SIGNS = {
 	Vector3.new(-1, -1, -1), Vector3.new(1, -1, -1), Vector3.new(-1, 1, -1), Vector3.new(1, 1, -1),
 	Vector3.new(-1, -1, 1), Vector3.new(1, -1, 1), Vector3.new(-1, 1, 1), Vector3.new(1, 1, 1),
@@ -486,6 +489,16 @@ function ObjectiveIndicatorController.IsPointing(target: Target): boolean
 	return false
 end
 
+-- Takes every indicator (and the focus dim) off screen without stopping them -
+-- for a full-screen panel like the Flappy Bird mini game. They carry on
+-- tracking underneath and come straight back on SetHidden(false).
+function ObjectiveIndicatorController.SetHidden(value: boolean)
+	hidden = value
+	if gui then
+		gui.Enabled = not value
+	end
+end
+
 local function Resolve()
 	-- Waits as long as it takes rather than timing out. The 10s bound this used to
 	-- carry turned a slow join into "the gui is missing, run the generator tool",
@@ -503,6 +516,9 @@ local function Resolve()
 	end
 	gui = found
 	template = foundTemplate
+	if hidden then
+		found.Enabled = false
+	end
 
 	-- Focus is optional: an older generated gui without it just loses Options.Focus.
 	local focusFrame = found:FindFirstChild("Focus")

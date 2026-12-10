@@ -31,6 +31,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local ClaimShowcase = require(ReplicatedStorage.Shared.Modules.ClaimShowcase)
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 
@@ -124,6 +125,7 @@ local function grantRewards(player: Player, cash: number, speed: number)
 	CurrencyService.Add(player, cash)
 	DataManager.Add(player, "Speed", speed)
 	TreadmillService.ApplySpeed(player)
+	ClaimShowcase.Speed(player, speed)
 
 	Notify.Send(player, "success", `+{NumberFormat.Format(cash)} Cash!`)
 	Notify.Send(player, "success", `+{NumberFormat.Format(speed)} Speed!`)

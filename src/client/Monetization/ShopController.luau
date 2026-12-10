@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MarketplaceService = game:GetService("MarketplaceService")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -10,10 +11,12 @@ local SpeedBoostConfig = require(ReplicatedStorage.Shared.Configs.SpeedBoostConf
 local BoostPassesConfig = require(ReplicatedStorage.Shared.Configs.BoostPassesConfig)
 local PacksConfig = require(ReplicatedStorage.Shared.Configs.PacksConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local ShopGiftConfig = require(ReplicatedStorage.Shared.Configs.ShopGiftConfig)
 local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local UIRef = require(script.Parent.Parent.UI.UIRef)
 local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
+local ShopGiftController = require(script.Parent.ShopGiftController)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -23,6 +26,7 @@ local ShopController = {}
 -- ServerBoost has no button of its own; it's part of the Boosts group and sits
 -- directly below x2 SpeedFrame.
 local SECTION_BUTTONS = {
+	{ ButtonName = "DailyDeal", SectionName = "DailyDealFrame" },
 	{ ButtonName = "BoostsButton", SectionName = "x2 SpeedFrame" },
 	{ ButtonName = "GamePasses", SectionName = "GamepassesFrame" },
 	{ ButtonName = "SpeedButton", SectionName = "PurchaseSpeedFrame" },
@@ -44,6 +48,30 @@ local function tryShowLivePrice(label: TextLabel?, productId: number)
 		if ok and info and info.PriceInRobux then
 			label.Text = tostring(info.PriceInRobux)
 		end
+	end)
+end
+
+-- A tile's Gift button (ShopGiftConfig.GIFT_BUTTON, Studio) opens the gift
+-- picker for `giftId`. Warns once for a giftable tile without one.
+local function wireGiftButton(tile: Instance, giftId: string?)
+	if not giftId then
+		return
+	end
+	local button = tile:FindFirstChild(ShopGiftConfig.GIFT_BUTTON, true)
+	-- Hidden in a live game until its gift product exists (free in Studio).
+	if button and (MonetizationConfig.DevProducts.Gifts[giftId] or 0) <= 0 and not RunService:IsStudio() then
+		(button :: GuiObject).Visible = false
+		return
+	end
+	if button and not button:IsA("GuiButton") then
+		button = button:FindFirstChildWhichIsA("GuiButton", true)
+	end
+	if not button then
+		warn(`ShopController: {tile:GetFullName()} has no {ShopGiftConfig.GIFT_BUTTON} button`)
+		return
+	end
+	(button :: GuiButton).Activated:Connect(function()
+		ShopGiftController.OpenFor(giftId)
 	end)
 end
 
@@ -146,6 +174,7 @@ local function wirePackSection(sectionFrame: Frame, entries, productIds, packTyp
 		end
 
 		amountLabels[index] = packFrame:FindFirstChildOfClass("TextLabel")
+		wireGiftButton(packFrame, ShopGiftConfig.PackId(packType, index))
 
 		local buyFrame = packFrame:FindFirstChild("Buy")
 		local buyButton = buyFrame and buyFrame:FindFirstChildOfClass("TextButton")
@@ -177,6 +206,9 @@ local function wireGamepasses(scrollingFrame: Frame)
 	local tiles = {}
 	for _, boost in BoostPassesConfig do
 		local tileFrame = background:FindFirstChild(boost.FrameName)
+		if tileFrame then
+			wireGiftButton(tileFrame, ShopGiftConfig.PassId("Boosts", boost.PassId))
+		end
 		local buttonFrame = tileFrame and tileFrame:FindFirstChild("Frame")
 		local button = buttonFrame and buttonFrame:FindFirstChildOfClass("TextButton")
 		if not button then

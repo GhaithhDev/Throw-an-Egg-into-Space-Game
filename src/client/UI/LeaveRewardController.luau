@@ -31,7 +31,6 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
-local TopBarPlusIcon: any = require(ReplicatedStorage.Shared.Packages.topbarplus)
 
 --//Modules
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
@@ -146,11 +145,9 @@ end
 
 -- While the popup is up, the X and CLAIM are the only things that may be
 -- pressed. PopupController already slides the HUD away (its own hold), which
--- covers the stats and the boost rows - but not
--- the topbar icons, which live in their own ScreenGuis, and not the 3D world
--- underneath. This closes both: an Active, screen-filling TextButton under the
--- frame eats every click that isn't on the popup (including a Tool's Activated,
--- so no axe swings through it), and the topbar goes with it.
+-- covers the stats, the top icons and the boost rows - but not the 3D world
+-- underneath. An Active, screen-filling TextButton under the frame eats every
+-- click that isn't on the popup (including a Tool's Activated).
 --
 -- Driven off frame.Visible rather than the open/close calls, because closing
 -- with the X is PopupController's, not ours - we would never hear about it.
@@ -167,14 +164,6 @@ local function setModal(active: boolean)
 		mainGui.DisplayOrder = if active then MODAL_DISPLAY_ORDER else restingDisplayOrder
 	end
 	setRing(active)
-
-	-- Only hand the topbar back once the Roblox menu has actually gone.
-	-- topbarplus hides it for the duration of that menu itself, and the popup
-	-- can be closed while the menu is still up - re-enabling here would put the
-	-- icons back on top of it.
-	if active or not GuiService.MenuIsOpen then
-		TopBarPlusIcon.setTopbarEnabled(not active)
-	end
 end
 
 -- The flat Green/Red component's own label is a child named "text" (lowercase);

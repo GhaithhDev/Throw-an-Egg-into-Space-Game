@@ -98,6 +98,13 @@ EggGuardsConfig.ALERT_NOTICE_GAP_FRACTION = 0.2
 -- Seconds the "!" takes to pop in (0 -> full size, Back easing) on each alert.
 EggGuardsConfig.ALERT_NOTICE_POP_TIME = 0.25
 
+-- Attributes EggGuardsService stamps on each guard (measured off its species
+-- template, standing up) so GuardAlertController can size and place the "!"
+-- without the template: the studs from the root part's centre up to the top
+-- of the bounding box, and the bounding box size (Vector3).
+EggGuardsConfig.ALERT_ROOT_TO_TOP_ATTRIBUTE = "AlertRootToTop"
+EggGuardsConfig.ALERT_BOUNDS_SIZE_ATTRIBUTE = "AlertBoundsSize"
+
 -- Freeze (FreezeGuards dev product -> EggGuardsService.FreezeAll): every
 -- guard sits in Mode "Frozen" - root anchored, whatever clip it was playing
 -- paused mid-pose, think/locomote/stepChase all skipping it - under an

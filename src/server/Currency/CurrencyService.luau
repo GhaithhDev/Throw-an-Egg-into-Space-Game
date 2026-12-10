@@ -35,12 +35,13 @@ local CurrencyConfig = require(ReplicatedStorage.Shared.Configs.CurrencyConfig)
 
 --//Modules
 local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
+local ClaimShowcase = require(ReplicatedStorage.Shared.Modules.ClaimShowcase)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 
 --//Services
 local AnimalsService = require(ServerScriptService.Server.NPCs.AnimalsService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
-local MoneyBoostService = require(ServerScriptService.Server.Currency.MoneyBoostService)
+local IncomeBoosts = require(ServerScriptService.Server.Currency.IncomeBoosts)
 local MountService = require(ServerScriptService.Server.Mount.MountService)
 
 local CurrencyService = {}
@@ -82,12 +83,15 @@ function CurrencyService.TrySpend(player: Player, cost: BigNumber.BigNumber): bo
 end
 
 -- Grant-side counterpart to TrySpend - the reusable primitive any service
--- should call to add Cash instead of hand-rolling Get/Add/Set/Sync.
+-- should call to add Cash instead of hand-rolling Get/Add/Set/Sync. Every
+-- call is a one-off payout, so it's shown in the claim showcase; passive
+-- income goes through Tick instead and isn't.
 function CurrencyService.Add(player: Player, amount: number)
 	local currentCash = BigNumber.FromAny(DataManager.Get(player, "Cash"))
 	local newCash = BigNumber.Add(currentCash, BigNumber.New(amount))
 	DataManager.Set(player, "Cash", newCash)
 	SyncCash(player, newCash)
+	ClaimShowcase.Cash(player, amount)
 end
 
 -- Overwrites the balance outright. The third of the three primitives (with
@@ -129,13 +133,13 @@ function CurrencyService.GetIncomePerSecond(player: Player): number
 	local perSecond = 0
 	for animalId, data in baseAnimals do
 		if animalId ~= riddenId then
-			perSecond += AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale)
+			perSecond += AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale, data.Mutation)
 		end
 	end
 	return perSecond
 end
 
--- The same figure with MoneyBoostService's temporary x2 divided back out - the
+-- The same figure with IncomeBoosts' temporary boosts divided back out - the
 -- one progress-scaled rewards and packs are sized from (PlayerProgress, via
 -- RewardsService.GetProgress).
 --
@@ -145,7 +149,7 @@ end
 -- already makes for Speed. Dividing is exact here: the boost is a single scalar
 -- factor applied to every animal alike in GetAnimalMoneyPerSecond.
 function CurrencyService.GetBaseIncomePerSecond(player: Player): number
-	return CurrencyService.GetIncomePerSecond(player) / MoneyBoostService.GetMultiplierForPlayer(player)
+	return CurrencyService.GetIncomePerSecond(player) / IncomeBoosts.GetMultiplier(player)
 end
 
 local function Tick()
@@ -156,7 +160,7 @@ local function Tick()
 		-- column back to 0/s instead of leaving the last rate on screen. Dividing
 		-- the figure already in hand is exactly what GetBaseIncomePerSecond does,
 		-- and saves a second walk over BaseAnimals per player per second.
-		SyncIncomePerSecond(player, perSecond / MoneyBoostService.GetMultiplierForPlayer(player))
+		SyncIncomePerSecond(player, perSecond / IncomeBoosts.GetMultiplier(player))
 
 		if perSecond <= 0 then
 			continue

@@ -1,3 +1,5 @@
+local GoldenHourEventConfig = require(script.Parent.GoldenHourEventConfig)
+
 local EventsConfig = {}
 
 -- Keyed by event id. The id is also the name used for every asset folder
@@ -8,6 +10,11 @@ EventsConfig.Events = {
 	UFO = {
 		Name = "UFO Event",
 		Description = "UFOs abduct players and give Speed!",
+		DefaultDuration = 3 * 60, -- seconds
+	},
+	GoldenHour = {
+		Name = "Golden Hour",
+		Description = `Pets earn x{GoldenHourEventConfig.MONEY_MULTIPLIER} Cash!`,
 		DefaultDuration = 3 * 60, -- seconds
 	},
 }

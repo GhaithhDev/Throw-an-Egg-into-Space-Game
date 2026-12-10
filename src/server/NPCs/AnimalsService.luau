@@ -25,21 +25,24 @@ local PathfindingAgent = require(script.Parent.PathfindingAgent)
 
 --//Configs
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
+local AnimationsConfig = require(ReplicatedStorage.Shared.Configs.Animations.AnimationsConfig)
 local BaseUpgradesConfig = require(ReplicatedStorage.Shared.Configs.BaseUpgradesConfig)
 local BoostPassesConfig = require(ReplicatedStorage.Shared.Configs.BoostPassesConfig)
 local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsConfig)
+local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local WeightConfig = require(ReplicatedStorage.Shared.Configs.WeightConfig)
 
 --//Packages
 local AnimalStatsGui = require(ReplicatedStorage.Shared.Packages.AnimalStatsGui)
+local HappyBubbleGui = require(ReplicatedStorage.Shared.Packages.HappyBubbleGui)
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
+local MutationModels = require(ServerScriptService.Server.Templates.MutationModels)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Modules
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
-local ReplicatedTween = require(ReplicatedStorage.Shared.Modules.ReplicatedTween)
 
 --//Services
 local AnimationService = require(ServerScriptService.Server.Animation.AnimationService)
@@ -47,14 +50,13 @@ local DataManager = require(ServerScriptService.Server.Data.Manager)
 local EquipService = require(ServerScriptService.Server.Inventory.EquipService)
 local InventoryService = require(ServerScriptService.Server.Inventory.InventoryService)
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
--- Safe to require outright: MoneyBoostService takes AnimalsService through its
--- Start(Services) injection rather than requiring it back, so this stays one-way.
-local MoneyBoostService = require(ServerScriptService.Server.Currency.MoneyBoostService)
+-- Safe to require outright: the boosts behind it take AnimalsService through
+-- their Start(Services) injection rather than requiring it back.
+local IncomeBoosts = require(ServerScriptService.Server.Currency.IncomeBoosts)
 local MountService = require(ServerScriptService.Server.Mount.MountService)
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
-local AnimalModels = ReplicatedStorage.Shared.Assets.Animals
 local plotSpawns = Workspace:WaitForChild("Functional"):WaitForChild("Spawns"):WaitForChild("Plots")
 
 -- Offset is stored as plain X/Y/Z numbers, not a Vector3 - DataStores can
@@ -73,6 +75,8 @@ type BaseAnimalData = {
 	Scale: number,
 	Offset: { X: number, Y: number, Z: number },
 	OffsetIsLocal: boolean?,
+	-- A MutationsConfig name (Gold, Diamond, Rainbow); nil for a normal animal.
+	Mutation: string?,
 }
 
 local AnimalsService = {}
@@ -129,6 +133,18 @@ local function CountBaseAnimals(baseAnimals): number
 	return count
 end
 
+-- Publishes CountBaseAnimals as the BASE_ANIMAL_COUNT_ATTRIBUTE Player
+-- attribute (see BaseUpgradesConfig). Called after every write to
+-- PlayerData.BaseAnimals - all of which live in this file - plus once on
+-- restore, so the client's base-full check sees exactly what the server's does.
+local function SyncBaseAnimalCount(player: Player)
+	local baseAnimals = DataManager.Get(player, "BaseAnimals")
+	player:SetAttribute(
+		BaseUpgradesConfig.BASE_ANIMAL_COUNT_ATTRIBUTE,
+		if baseAnimals then CountBaseAnimals(baseAnimals) else nil
+	)
+end
+
 -- Shared by both routes into BaseAnimals (in-world click and the EquipAnimals
 -- UI) so a player can't get two different explanations for the same cap.
 local BASE_FULL_MESSAGE = "Base is full! Upgrade your base to place more."
@@ -165,16 +181,31 @@ local function GetRig(player: Player): Model?
 	return rig
 end
 
+-- `base`'s bounding box shrunk on X/Z by GrowingEggsConfig.EDGE_PADDING plus
+-- `inset`: the box's CFrame and the half-extents left (never negative).
+local function GetBaseInterior(base: Model, inset: number?): (CFrame, number, number)
+	local cframe, size = base:GetBoundingBox()
+	local margin = GrowingEggsConfig.EDGE_PADDING + (inset or 0)
+	return cframe, math.max(size.X / 2 - margin, 0), math.max(size.Z / 2 - margin, 0)
+end
+
 -- Is `position` inside `base`'s bounding box, kept back from the edge by
 -- GrowingEggsConfig.EDGE_PADDING (X/Z only) - identical check to
 -- GrowingEggsService.IsWithinBase, duplicated here rather than requiring
 -- that service (which would create a require cycle, since GrowingEggsService
 -- already requires AnimalsService).
 local function IsWithinBase(base: Model, position: Vector3): boolean
-	local cframe, size = base:GetBoundingBox()
+	local cframe, halfX, halfZ = GetBaseInterior(base)
 	local relative = cframe:PointToObjectSpace(position)
-	return math.abs(relative.X) <= size.X / 2 - GrowingEggsConfig.EDGE_PADDING
-		and math.abs(relative.Z) <= size.Z / 2 - GrowingEggsConfig.EDGE_PADDING
+	return math.abs(relative.X) <= halfX and math.abs(relative.Z) <= halfZ
+end
+
+-- The nearest point to `position` that's inside `base` and at least `inset`
+-- studs further in than IsWithinBase asks (X/Z only, Y kept).
+local function ClampIntoBase(base: Model, position: Vector3, inset: number): Vector3
+	local cframe, halfX, halfZ = GetBaseInterior(base, inset)
+	local relative = cframe:PointToObjectSpace(position)
+	return cframe:PointToWorldSpace(Vector3.new(math.clamp(relative.X, -halfX, halfX), relative.Y, math.clamp(relative.Z, -halfZ, halfZ)))
 end
 
 -- Glues a Trail to `part` (own copy of GrowingEggsService.AddPartTrail's
@@ -223,25 +254,6 @@ local function AddShowcaseHighlight(model: Model): Highlight
 	return highlight
 end
 
--- Chains `stepsLeft` partial Y-axis turns via ReplicatedTween (each covering
--- SHOWCASE_SPIN_SPEED * stepTime degrees), calling onDone() once they've all
--- played - see AnimalsConfig.SHOWCASE_SPIN_SPEED for why a single step's
--- rotation has to stay well under 360°. Position-preserving, same
--- "CFrame * CFrame.Angles(...)" trick GrowingEggsService's wiggle animations
--- already use.
-local function SpinInPlace(primaryPart: BasePart, stepsLeft: number, stepTime: number, onDone: () -> ())
-	if stepsLeft <= 0 or not primaryPart.Parent then
-		onDone()
-		return
-	end
-
-	local target = primaryPart.CFrame * CFrame.Angles(0, math.rad(AnimalsConfig.SHOWCASE_SPIN_SPEED * stepTime), 0)
-	ReplicatedTween.Tween(primaryPart, TweenInfo.new(stepTime, Enum.EasingStyle.Linear), { CFrame = target })
-	task.delay(stepTime, function()
-		SpinInPlace(primaryPart, stepsLeft - 1, stepTime, onDone)
-	end)
-end
-
 -- Never trust a computed wander point's raw Y - raycast straight down from
 -- well above it to find the real floor there (same technique as
 -- GrowingEggsService.SnapToGround / CarryEggsService.GetGroundPosition).
@@ -264,8 +276,8 @@ end
 -- models to read as the same overall size.
 local function ComputeAnimalScale(eggName: string, eggScale: number, animalName: string): number?
 	local eggSize = SpawnsEggsService.GetEggOverallSize(eggName, eggScale)
-	local template = AnimalModels:FindFirstChild(animalName)
-	if not (eggSize and template and template:IsA("Model")) then
+	local template = MutationModels.GetAnimal(animalName)
+	if not (eggSize and template) then
 		return nil
 	end
 
@@ -319,27 +331,32 @@ end
 --
 -- Money2x is confined to this passive pet income on purpose - the shop tile
 -- promises "Double your obtained Cash from Pets", so CurrencyService.Add (index
--- rewards, money packs) stays unmultiplied. MoneyBoostService's timed x2 is
--- scoped to match it, and applies here for the same reason.
+-- rewards, money packs) stays unmultiplied. IncomeBoosts (the timed x2, friends,
+-- Golden Hour) is scoped to match it, and applies here for the same reason.
 --
 -- Because the timed boost lands here, the sum of this over a player's animals
 -- (CurrencyService.GetIncomePerSecond) is boosted too - and that figure sizes
 -- every progress-scaled reward and pack. CurrencyService.GetBaseIncomePerSecond
 -- is what divides it back out; see the note there.
-function AnimalsService.GetAnimalMoneyPerSecond(player: Player, animalName: string, scale: number): number
+--
+-- `mutation` (Gold, Diamond, Rainbow) multiplies it by the mutation's
+-- Multiplier; nil or unknown is a normal animal.
+function AnimalsService.GetAnimalMoneyPerSecond(player: Player, animalName: string, scale: number, mutation: string?): number
 	local petConfig = AnimalsConfig.Pets[animalName]
 	if not petConfig then
 		return 0
 	end
 
-	local perSecond = petConfig.MoneyPerSecond * AnimalsService.GetSizeMoneyMultiplier(animalName, scale)
+	local perSecond = petConfig.MoneyPerSecond
+		* AnimalsService.GetSizeMoneyMultiplier(animalName, scale)
+		* MutationsConfig.GetMultiplier(mutation)
 
 	local money2x = BoostPassesConfig.Money2x
 	if MonetizationService.OwnsPass(player, "Boosts", money2x.PassId) then
 		perSecond *= money2x.Multiplier
 	end
 
-	perSecond *= MoneyBoostService.GetMultiplierForPlayer(player)
+	perSecond *= IncomeBoosts.GetMultiplier(player)
 
 	return perSecond
 end
@@ -352,9 +369,7 @@ end
 -- Retries a few times if a pick fails to ground-snap (e.g. lands over a
 -- hole/prop), falling back to `fallback` if every attempt fails.
 local function PickWanderTarget(base: Model, excludeModel: Instance, fallback: Vector3): Vector3
-	local cframe, size = base:GetBoundingBox()
-	local halfX = math.max(size.X / 2 - GrowingEggsConfig.EDGE_PADDING, 0)
-	local halfZ = math.max(size.Z / 2 - GrowingEggsConfig.EDGE_PADDING, 0)
+	local cframe, halfX, halfZ = GetBaseInterior(base)
 
 	for _ = 1, AnimalsConfig.WANDER_MAX_ATTEMPTS do
 		local localPoint = Vector3.new((math.random() * 2 - 1) * halfX, 0, (math.random() * 2 - 1) * halfZ)
@@ -384,7 +399,8 @@ local function horizontalDistance(a: Vector3, b: Vector3): number
 end
 
 -- Stops the outgoing mode's animation and resumes the incoming one, via
--- state.animations (only "Wandering" has an entry - Idle plays nothing).
+-- state.animations ("Wandering", plus "Happy" once StartHappy has run - Idle
+-- plays nothing).
 local function setMode(state, newMode: string)
 	if state.mode == newMode then
 		return
@@ -402,9 +418,137 @@ local function setMode(state, newMode: string)
 	end
 end
 
+-- Kicks off the just-placed celebration (see AnimalsConfig.HAPPY_*): laps
+-- around `player` at run speed, hopping, wearing a HappyBubbleGui. Skipped
+-- when the owner isn't in the base to be circled - the animal just starts out
+-- idle like any other.
+local function StartHappy(state, player: Player)
+	local humanoid = state.humanoid
+	local character = player.Character
+	local ownerRoot = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local base = GetBase(state.plotFolder)
+	if not (humanoid and ownerRoot and base) or not IsWithinBase(base, ownerRoot.Position) then
+		return
+	end
+
+	local agentRadius = getAgentRadius(state.model)
+	state.happyOwnerRoot = ownerRoot
+	state.happyCenter = ownerRoot.Position
+	state.happyUntil = os.clock() + AnimalsConfig.HAPPY_DURATION
+	state.happyRadius = AnimalsConfig.HAPPY_CIRCLE_RADIUS + agentRadius
+	-- How far the lap's centre keeps from the base edge so the whole animal stays on it
+	state.happyEdgeInset = state.happyRadius + agentRadius
+	state.happyDirection = if math.random() < 0.5 then 1 else -1
+	state.normalJumpPower = humanoid.JumpPower
+
+	humanoid.WalkSpeed = AnimalsConfig.HAPPY_RUN_SPEED
+	humanoid.UseJumpPower = true
+	humanoid.JumpPower = AnimalsConfig.HAPPY_JUMP_POWER
+
+	-- Most animals have no Run track - those play their Walk sped up to match
+	-- the run speed instead. The speed-up needs no undoing: the next Resume of
+	-- Walk (setMode into Wandering) re-Plays it at normal speed.
+	local animalName = state.model.Name
+	local runAnimation = `{animalName}Run`
+	local hasRun = AnimationsConfig[runAnimation] ~= nil
+	state.animations.Happy = if hasRun then runAnimation else state.animations.Wandering
+	if hasRun then
+		-- Same warm-up the Walk track gets in SpawnBaseAnimal: setMode only
+		-- ever Resumes, which needs the track loaded on every client first.
+		AnimationService.Play(state.model, runAnimation, true, Enum.AnimationPriority.Movement)
+		AnimationService.Stop(state.model, runAnimation)
+	end
+	setMode(state, "Happy")
+	if not hasRun then
+		AnimationService.AdjustSpeed(state.model, state.animations.Happy, AnimalsConfig.HAPPY_RUN_SPEED / AnimalsConfig.WALK_SPEED)
+	end
+
+	local texts = AnimalsConfig.HAPPY_TEXTS
+	state.happyBubble = HappyBubbleGui.Attach(state.model, texts[math.random(#texts)], state.root)
+end
+
+local function EndHappy(state)
+	state.happyOwnerRoot = nil
+	state.happyCenter = nil
+	if state.happyBubble then
+		state.happyBubble:Destroy()
+		state.happyBubble = nil
+	end
+
+	local humanoid = state.humanoid
+	if humanoid then
+		humanoid.WalkSpeed = AnimalsConfig.WALK_SPEED
+		humanoid.JumpPower = state.normalJumpPower
+	end
+
+	setMode(state, "Idle")
+	state.nextWanderAt = os.clock()
+		+ AnimalsConfig.WANDER_INTERVAL_MIN
+		+ math.random() * (AnimalsConfig.WANDER_INTERVAL_MAX - AnimalsConfig.WANDER_INTERVAL_MIN)
+end
+
+-- Leaving the base doesn't end it (see GetHappyCenter) - only the owner's
+-- character going away does.
+local function IsHappyOwnerStillHere(state): boolean
+	local ownerRoot = state.happyOwnerRoot
+	return ownerRoot ~= nil and ownerRoot.Parent ~= nil
+end
+
+-- What the lap goes round: the owner while they're in the base, otherwise the
+-- last spot they stood in it - the animal never follows them out. Pulled in
+-- from the base edge far enough for the whole lap to stay on the base.
+local function GetHappyCenter(state): Vector3
+	local base = GetBase(state.plotFolder)
+	if not base then
+		return state.happyCenter
+	end
+	local ownerPosition = state.happyOwnerRoot.Position
+	if IsWithinBase(base, ownerPosition) then
+		state.happyCenter = ownerPosition
+	end
+	return ClampIntoBase(base, state.happyCenter, state.happyEdgeInset)
+end
+
+-- Steers toward a point HAPPY_LEAD_ANGLE further round the circle, re-aimed
+-- every locomotion step so the circle follows the owner as they move. The
+-- target sits at radius / cos(lead) rather than on the circle itself: a
+-- humanoid chasing a point `lead` ahead on its own circle cuts inside and
+-- settles at radius * cos(lead), so this pushes the settled lap back out to
+-- exactly happyRadius. Hops whenever it's back on the ground.
+local function LocomoteHappy(state)
+	local ownerRoot = state.happyOwnerRoot
+	if not (ownerRoot and ownerRoot.Parent) then
+		return
+	end
+
+	local center = GetHappyCenter(state)
+	local fromCenter = state.root.Position - center
+	local angle = if fromCenter.X * fromCenter.X + fromCenter.Z * fromCenter.Z > 0.01
+		then math.atan2(fromCenter.Z, fromCenter.X)
+		else 0
+	local lead = math.rad(AnimalsConfig.HAPPY_LEAD_ANGLE)
+	local targetAngle = angle + state.happyDirection * lead
+	local targetRadius = state.happyRadius / math.cos(lead)
+	local target = center + Vector3.new(math.cos(targetAngle), 0, math.sin(targetAngle)) * targetRadius
+
+	PathfindingAgent.MoveToward(state, target)
+
+	local humanoid = state.humanoid
+	if humanoid.FloorMaterial ~= Enum.Material.Air then
+		humanoid.Jump = true
+	end
+end
+
 local function think(state)
 	local root = state.root
 	if not root or not root.Parent then
+		return
+	end
+
+	if state.mode == "Happy" then
+		if os.clock() >= state.happyUntil or not IsHappyOwnerStillHere(state) then
+			EndHappy(state)
+		end
 		return
 	end
 
@@ -438,7 +582,9 @@ local function locomote(state)
 		return
 	end
 
-	if state.mode == "Wandering" then
+	if state.mode == "Happy" then
+		LocomoteHappy(state)
+	elseif state.mode == "Wandering" then
 		PathfindingAgent.MoveToward(state, state.wanderTarget, { repathDistance = AnimalsConfig.REPATH_DISTANCE })
 	else
 		PathfindingAgent.StopPath(state)
@@ -461,14 +607,24 @@ end
 -- captured once at hatch time) is the sole source of truth for where the
 -- animal belongs, so both call sites resolve to the same spot regardless of
 -- which way the assigned plot happens to be facing.
-function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, player: Player, animalId: string, data: BaseAnimalData): Model?
+--
+-- isPlacingNow: true only for a fresh placement into the base (click-placed or
+-- equipped from the UI), which starts it off in the happy state - never for a
+-- rejoin restore or a post-ride respawn.
+function AnimalsService.SpawnBaseAnimal(
+	plotFolder: Instance,
+	player: Player,
+	animalId: string,
+	data: BaseAnimalData,
+	isPlacingNow: boolean?
+): Model?
 	local base = GetBase(plotFolder)
 	if not (base and base.PrimaryPart) then
 		return nil
 	end
 
-	local template = AnimalModels:FindFirstChild(data.AnimalName)
-	if not template or not template:IsA("Model") then
+	local template = MutationModels.GetAnimal(data.AnimalName, data.Mutation)
+	if not template then
 		warn(`AnimalsService: no template found for animal "{data.AnimalName}" - skipping`)
 		return nil
 	end
@@ -479,8 +635,14 @@ function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, player: Player, an
 		else base.PrimaryPart.Position - offset -- legacy world-space data, unchanged behavior
 
 	local model = template:Clone()
+	-- The stats label and plot card read the mutation off the model, so it's set
+	-- here rather than trusted to be saved on every mutated template.
+	model:SetAttribute("Mutation", data.Mutation)
 
-	model:SetAttribute("MoneyPerSecond", AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale))
+	model:SetAttribute(
+		"MoneyPerSecond",
+		AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale, data.Mutation)
+	)
 
 	if data.Scale >= 1 then
 		AddStatsGui(model, data.AnimalName)
@@ -545,6 +707,10 @@ function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, player: Player, an
 	AnimationService.Play(state.model, state.animations.Wandering, true, Enum.AnimationPriority.Movement)
 	AnimationService.Stop(state.model, state.animations.Wandering)
 
+	if isPlacingNow then
+		StartHappy(state, player)
+	end
+
 	task.spawn(
 		PathfindingAgent.RunLoop,
 		state,
@@ -559,50 +725,48 @@ function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, player: Player, an
 	return model
 end
 
--- Flight phase of the showcase: replicates a bezier from the spot the
--- animal just finished spinning at to a point in front of the player's
--- torso (see HatchShowcaseController.luau for the client-side evaluator),
--- then once the flight's had time to finish, destroys the temporary model
--- and actually grants the animal - InventoryService.GrantAnimal, not
--- BaseAnimals, since it's the player's to place from their inventory now.
-local function StartShowcaseFlight(model: Model, primaryPart: BasePart, player: Player, animalName: string, scale: number)
+-- Flight phase of the showcase: stamps when the flight starts, and each
+-- client flies the animal from where its spin ended to its owner's live
+-- position (HatchShowcaseController), then once the flight's had time to
+-- finish, destroys the temporary model. The animal itself was saved at the
+-- hatch and its Tool lands at the same moment (InventoryService.GrantAnimalAfter).
+-- ShowcaseTarget is only the fallback for a client the owner's character
+-- hasn't streamed to.
+local function StartShowcaseFlight(model: Model, primaryPart: BasePart, player: Player)
 	if not model.Parent then
 		return
 	end
 
 	local rig = player.Character
 	local hrp = rig and rig:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local startCFrame = primaryPart.CFrame
-	local targetCFrame = if hrp
-		then hrp.CFrame * CFrame.new(AnimalsConfig.SHOWCASE_TARGET_OFFSET)
-		else startCFrame -- player left mid-animation; just hold in place, still finishes/grants below
-
-	local peakPosition = (startCFrame.Position + targetCFrame.Position) / 2
-		+ Vector3.new(0, AnimalsConfig.SHOWCASE_ARC_PEAK_HEIGHT, 0)
-	local peakCFrame = CFrame.new(peakPosition) * (startCFrame - startCFrame.Position)
+	if hrp then
+		primaryPart:SetAttribute("ShowcaseTarget", hrp.CFrame * CFrame.new(AnimalsConfig.SHOWCASE_TARGET_OFFSET))
+	end
 
 	AddPartTrail(primaryPart, AnimalsConfig.SHOWCASE_TRAIL_LIFETIME)
-
-	primaryPart:SetAttribute("ShowcaseStart", startCFrame)
-	primaryPart:SetAttribute("ShowcasePeak", peakCFrame)
-	primaryPart:SetAttribute("ShowcaseTarget", targetCFrame)
-	primaryPart:SetAttribute("ShowcaseStartTime", Workspace:GetServerTimeNow())
+	primaryPart:SetAttribute("ShowcaseFlightStartTime", Workspace:GetServerTimeNow())
 
 	task.delay(AnimalsConfig.SHOWCASE_FLIGHT_TIME, function()
 		model:Destroy()
-		InventoryService.GrantAnimal(player, animalName, scale)
 	end)
 end
 
 -- "It hatched!": a temporary, non-wandering copy of the animal appears at
 -- the egg's explosion point, spins in place, then flies to the player and
--- (once the flight's finished) is granted as an inventory Tool - see
--- StartShowcaseFlight. This model is never a real NPC (no PathfindingAgent,
+-- (once the flight's finished) its inventory Tool appears - see
+-- SpawnAnimalFromHatch. This model is never a real NPC (no PathfindingAgent,
 -- no Humanoid) - it's a static prop being tweened/bezier-flown, exactly like
 -- ExplodeEgg's own scattering parts.
-local function PlayHatchShowcase(plotFolder: Instance, player: Player, animalName: string, scale: number, spawnPosition: Vector3)
-	local template = AnimalModels:FindFirstChild(animalName)
-	if not template or not template:IsA("Model") then
+local function PlayHatchShowcase(
+	plotFolder: Instance,
+	player: Player,
+	animalName: string,
+	scale: number,
+	spawnPosition: Vector3,
+	mutation: string?
+)
+	local template = MutationModels.GetAnimal(animalName, mutation)
+	if not template then
 		warn(`AnimalsService: no template found for animal "{animalName}" - skipping showcase`)
 		return
 	end
@@ -627,20 +791,22 @@ local function PlayHatchShowcase(plotFolder: Instance, player: Player, animalNam
 	-- while it's mid-spin.
 	ModelUtils.AlignModelCenter(model, spawnPosition)
 	model.PrimaryPart.Anchored = true
+	-- Stamped before parenting so they replicate with the model: the client
+	-- spins it from the start time, and joins mid-spin if the model streams in late.
+	primaryPart:SetAttribute("ShowcaseOwner", player.UserId)
+	primaryPart:SetAttribute("ShowcaseSpinStartTime", Workspace:GetServerTimeNow())
 	model.Parent = GetShowcaseFolder(plotFolder)
 	AddShowcaseHighlight(model)
 
-	local stepTime = AnimalsConfig.SHOWCASE_SPIN_TIME / AnimalsConfig.SHOWCASE_SPIN_STEPS
-	SpinInPlace(primaryPart, AnimalsConfig.SHOWCASE_SPIN_STEPS, stepTime, function()
-		StartShowcaseFlight(model, primaryPart, player, animalName, scale)
-	end)
+	task.delay(AnimalsConfig.SHOWCASE_SPIN_TIME, StartShowcaseFlight, model, primaryPart, player)
 end
 
 -- Kicks off the hatch showcase for a freshly-hatched egg - called from
 -- GrowingEggsService.ExplodeEgg's reward hook - `eggModel` is still parented
 -- at that point (about to fade), so its EggName/EggScale attributes are read
 -- directly off it; `explodeCenter` is ExplodeEgg's own `center` local
--- (the egg's bounding-box center, captured before it scattered).
+-- (the egg's bounding-box center, captured before it scattered). A mutated
+-- egg's Mutation attribute passes straight to the animal it hatches.
 function AnimalsService.SpawnAnimalFromHatch(eggModel: Model, plotFolder: Instance, player: Player, explodeCenter: Vector3)
 	local eggName = eggModel:GetAttribute("EggName")
 	local eggScale = eggModel:GetAttribute("EggScale")
@@ -655,8 +821,18 @@ function AnimalsService.SpawnAnimalFromHatch(eggModel: Model, plotFolder: Instan
 		return
 	end
 
+	local mutation = MutationsConfig.Clean(eggModel:GetAttribute("Mutation"))
 	local spinPosition = explodeCenter + AnimalsConfig.SHOWCASE_SPIN_POSITION_OFFSET
-	PlayHatchShowcase(plotFolder, player, animalName, scale, spinPosition)
+	-- Saved now, handed over as the showcase lands, so leaving mid-showcase
+	-- can't lose the animal.
+	InventoryService.GrantAnimalAfter(
+		player,
+		animalName,
+		scale,
+		AnimalsConfig.SHOWCASE_SPIN_TIME + AnimalsConfig.SHOWCASE_FLIGHT_TIME,
+		mutation
+	)
+	PlayHatchShowcase(plotFolder, player, animalName, scale, spinPosition, mutation)
 end
 
 -- Equip-tool-and-click-in-base transfer: the animal-side twin of
@@ -717,16 +893,20 @@ function AnimalsService.ValidatePlaceAnimal(player: Player, clickedPosition: Vec
 		Scale = removed.Scale,
 		Offset = { X = offset.X, Y = offset.Y, Z = offset.Z },
 		OffsetIsLocal = true,
+		Mutation = removed.Mutation,
 	}
 	baseAnimals[animalId] = data
+	SyncBaseAnimalCount(player)
 
 	TutorialService.CompleteSection(player,"PlacePet")
-	AnimalsService.SpawnBaseAnimal(plotFolder, player, animalId, data)
+	AnimalsService.SpawnBaseAnimal(plotFolder, player, animalId, data, true)
 end
 
 -- Re-spawns every base animal saved in this player's profile - called once
 -- their plot/base is (re)assigned (join, respawn, rejoin).
 function AnimalsService.RestoreBaseAnimals(plotFolder: Instance, player: Player)
+	SyncBaseAnimalCount(player)
+
 	local baseAnimals = DataManager.Get(player, "BaseAnimals")
 	if not baseAnimals then
 		return
@@ -752,7 +932,12 @@ function AnimalsService.RefreshMoneyPerSecond(player: Player)
 	if heldAnimalName then
 		heldTool:SetAttribute(
 			"MoneyPerSecond",
-			AnimalsService.GetAnimalMoneyPerSecond(player, heldAnimalName, heldTool:GetAttribute("Scale"))
+			AnimalsService.GetAnimalMoneyPerSecond(
+				player,
+				heldAnimalName,
+				heldTool:GetAttribute("Scale"),
+				heldTool:GetAttribute("Mutation")
+			)
 		)
 	end
 
@@ -765,7 +950,10 @@ function AnimalsService.RefreshMoneyPerSecond(player: Player)
 	for animalId, data in baseAnimals do
 		local model = FindBaseAnimalModel(plotFolder, animalId)
 		if model then
-			model:SetAttribute("MoneyPerSecond", AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale))
+			model:SetAttribute(
+				"MoneyPerSecond",
+				AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale, data.Mutation)
+			)
 		end
 	end
 end
@@ -810,10 +998,12 @@ function AnimalsService.EquipAnimalFromInventory(player: Player, animalId: strin
 		Scale = removed.Scale,
 		Offset = { X = offset.X, Y = offset.Y, Z = offset.Z },
 		OffsetIsLocal = true,
+		Mutation = removed.Mutation,
 	}
 	baseAnimals[animalId] = data
+	SyncBaseAnimalCount(player)
 
-	AnimalsService.SpawnBaseAnimal(plotFolder, player, animalId, data)
+	AnimalsService.SpawnBaseAnimal(plotFolder, player, animalId, data, true)
 end
 
 -- Mirror of EquipAnimalFromInventory: moves one animal back out of the base -
@@ -832,6 +1022,7 @@ function AnimalsService.UnequipBaseAnimal(player: Player, animalId: string)
 	end
 
 	baseAnimals[animalId] = nil
+	SyncBaseAnimalCount(player)
 	-- After the entry is gone, so the dismount has nothing to respawn.
 	MountService.DismountIfRiding(player, animalId)
 
@@ -840,7 +1031,7 @@ function AnimalsService.UnequipBaseAnimal(player: Player, animalId: string)
 		DespawnBaseAnimalModel(model)
 	end
 
-	InventoryService.GrantAnimalWithId(player, animalId, data.AnimalName, data.Scale)
+	InventoryService.GrantAnimalWithId(player, animalId, data.AnimalName, data.Scale, data.Mutation)
 end
 
 -- MountService takes a placed pet out of the base while it's ridden and puts
@@ -882,9 +1073,10 @@ function AnimalsService.UnequipAllBaseAnimals(player: Player)
 	end
 end
 
--- "Equip Best" button: ranks InventoryAnimals by AnimalsConfig's
--- MoneyPerSecond (highest first) and equips down the list until the base's
--- capacity for the player's current BaseLevel is reached.
+-- "Equip Best" button: ranks InventoryAnimals by what each would earn
+-- (GetAnimalMoneyPerSecond: species, size roll and mutation; highest first)
+-- and equips down the list until the base's capacity for the player's current
+-- BaseLevel is reached.
 function AnimalsService.EquipBestAnimals(player: Player)
 	AnimalsService.UnequipAllBaseAnimals(player)
 	local baseAnimals = DataManager.Get(player, "BaseAnimals")
@@ -896,8 +1088,10 @@ function AnimalsService.EquipBestAnimals(player: Player)
 
 	local candidates = {}
 	for animalId, data in inventoryAnimals do
-		local petConfig = AnimalsConfig.Pets[data.AnimalName]
-		table.insert(candidates, { Id = animalId, MoneyPerSecond = petConfig and petConfig.MoneyPerSecond or 0 })
+		table.insert(candidates, {
+			Id = animalId,
+			MoneyPerSecond = AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale, data.Mutation),
+		})
 	end
 	if #candidates == 0 then
 		Notify.Send(player, "error", "You don't have any pets to equip!")

@@ -5,6 +5,12 @@
 	base animal in a plot invisible (parts transparent, StatsGui disabled) based on
 	whether the plot's Owner attribute is the local player. Each part's own
 	Transparency is remembered before hiding so unhiding restores it exactly.
+
+	The remembered value is an attribute on the part itself, not a weak-keyed
+	table: Roblox's Lua wrapper for a part gets garbage-collected while the part
+	is still in the world, which silently dropped the entry and left pets
+	invisible after the setting was turned off. The attribute lives exactly as
+	long as the part, and is set on the client only so it never replicates.
 ]]
 
 --//Services
@@ -32,20 +38,21 @@ local hideOthersPets = false
 -- WeightHoverController).
 local plotTroves: { [Instance]: any } = {}
 
-local originalTransparency: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any
+local ORIGINAL_ATTRIBUTE = PlotConfig.HIDDEN_PET_TRANSPARENCY_ATTRIBUTE
 
 local function HidePart(part: BasePart)
-	if originalTransparency[part] == nil then
-		originalTransparency[part] = part.Transparency
+	-- Only the first hide records it: a second one would save the 1 we set.
+	if part:GetAttribute(ORIGINAL_ATTRIBUTE) == nil then
+		part:SetAttribute(ORIGINAL_ATTRIBUTE, part.Transparency)
 	end
 	part.Transparency = 1
 end
 
 local function ShowPart(part: BasePart)
-	local original = originalTransparency[part]
-	if original ~= nil then
+	local original = part:GetAttribute(ORIGINAL_ATTRIBUTE)
+	if typeof(original) == "number" then
 		part.Transparency = original
-		originalTransparency[part] = nil
+		part:SetAttribute(ORIGINAL_ATTRIBUTE, nil)
 	end
 end
 

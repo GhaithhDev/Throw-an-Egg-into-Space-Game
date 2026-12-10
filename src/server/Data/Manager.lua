@@ -1,9 +1,13 @@
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataConfig = require(ReplicatedStorage.Shared.Configs.DataConfig)
 
 local Manager = {}
 Manager.Profiles = {}
+-- The ProfileStore itself, set by Data/init. Only for read-only lookups of a
+-- player who isn't in this server (the admin panel's Inspect, via GetAsync).
+Manager.Store = nil
 
 function Manager.Get(Player, Key)
 	local Profile = Manager.Profiles[Player]
@@ -98,8 +102,33 @@ function Manager.SetupLeaderstats(Player)
 	CashPerSecond.Parent = Leaderstats
 end
 
+-- Admin panel (Reset Data): wipes the profile back to the Template. Cleared in
+-- place and re-filled by Reconcile (the same deep copy a new player gets), so
+-- anything holding the Data table sees the wipe. Every service keeps state
+-- derived from the old data, so the caller kicks the player right after; the
+-- session ending saves the empty profile.
+-- `keepKeys` survive the wipe (Robux purchases, which nothing re-checks
+-- against MarketplaceService - see AdminConfig.RESET_KEEP_KEYS).
+function Manager.Reset(Player, keepKeys: { string }): boolean
+	local Profile = Manager.Profiles[Player]
+	if not Profile then return false end
+	local kept = {}
+	for _, key in keepKeys do
+		kept[key] = Profile.Data[key]
+	end
+	table.clear(Profile.Data)
+	for key, value in kept do
+		Profile.Data[key] = value
+	end
+	Profile:Reconcile()
+	return true
+end
+
+-- Returns once the profile has loaded, or as soon as the player has left
+-- (a profile that never loads must not keep this spinning forever). Callers
+-- check the player is still in the game afterwards.
 function Manager.YieldUntilLoadedOrReleased(Player: Player)
-	while not Manager.GetData(Player) or not Player or not Player.Parent do
+	while Player.Parent == Players and not Manager.GetData(Player) do
 		task.wait()
 	end
 end

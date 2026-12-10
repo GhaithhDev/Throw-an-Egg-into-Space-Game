@@ -11,6 +11,8 @@
 	  - the event's own controller (<Id>EventController next to this one) is
 	    driven through StartEvent(eventData) / UpdateEvent(secondsLeft) /
 	    StopEvent(), the same lifecycle EventsService gives the server side.
+	    Its eventData carries AlreadyRunning, true for an event that was on
+	    before this client joined, so a start beat isn't replayed mid-event.
 ]]
 
 --//Services
@@ -77,7 +79,9 @@ function EventsController.Start()
 		})
 	end
 
-	local function OnEventAdded(value: Instance)
+	-- alreadyRunning: the event was on when this client joined, so its
+	-- controller should show the running state without the "it just started" beat.
+	local function OnEventAdded(value: Instance, alreadyRunning: boolean?)
 		if not value:IsA("NumberValue") or activeEvents[value.Name] then
 			return
 		end
@@ -104,6 +108,7 @@ function EventsController.Start()
 			Id = id,
 			EndsAt = activeEvent.EndsAt,
 			Config = config,
+			AlreadyRunning = alreadyRunning == true,
 		})
 	end
 
@@ -121,9 +126,11 @@ function EventsController.Start()
 	end
 
 	for _, value in activeEventsFolder:GetChildren() do
-		OnEventAdded(value)
+		OnEventAdded(value, true)
 	end
-	activeEventsFolder.ChildAdded:Connect(OnEventAdded)
+	activeEventsFolder.ChildAdded:Connect(function(value)
+		OnEventAdded(value, false)
+	end)
 	activeEventsFolder.ChildRemoved:Connect(OnEventRemoved)
 
 	task.spawn(function()

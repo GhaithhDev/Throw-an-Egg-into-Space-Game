@@ -1,4 +1,9 @@
+-- BootStage, BootProgress (0-1) and BootDone are Player attributes that drive
+-- the loading bar in ReplicatedFirst.Intro (its IntroConfig.Attributes).
+local bootPlayer = game:GetService("Players").LocalPlayer
+bootPlayer:SetAttribute("BootStage", "Data")
 require(script.Data.WaitForDataController)
+bootPlayer:SetAttribute("BootStage", "Controllers")
 
 local Controllers = {}
 
@@ -53,6 +58,7 @@ for _, controller in controllersToInit do
 	end
 
 	inittedControllers += 1
+	bootPlayer:SetAttribute("BootProgress", inittedControllers / allControllers * 0.5)
 	print("Init'd controller: "..controller.Name)
 	print(tostring(inittedControllers) .. " / "..tostring(allControllers).." Controllers Init'd")
 
@@ -61,6 +67,7 @@ end
 print("All Controllers Init'd ✅")
 
 local startedControllers = 0
+local settledControllers = 0
 
 -- Counted against the controllers that actually have a Start, not every module,
 -- so a Start that never returns (one stuck on a WaitForChild) shows up as a
@@ -80,6 +87,11 @@ for controllerName , controller in Controllers do
 				startedControllers += 1
 				print(tostring(startedControllers) .. " / "..tostring(allStartableControllers).." Controllers Started")
 			end)
+			settledControllers += 1
+			bootPlayer:SetAttribute("BootProgress", 0.5 + 0.5 * settledControllers / allStartableControllers)
+			if settledControllers == allStartableControllers then
+				bootPlayer:SetAttribute("BootDone", true)
+			end
 			if not success then
 
 				if game:GetService("RunService"):IsStudio() then
@@ -93,6 +105,7 @@ for controllerName , controller in Controllers do
 	end
 end
 
+if allStartableControllers == 0 then bootPlayer:SetAttribute("BootDone", true) end
 print("All Controllers Init'd and Started ✅")
 
 return Controllers

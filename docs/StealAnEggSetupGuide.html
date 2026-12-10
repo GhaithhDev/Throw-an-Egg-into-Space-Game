@@ -238,7 +238,8 @@
   <thead><tr><th style="width:40%">Explorer location</th><th>What's in it</th></tr></thead>
   <tbody>
     <tr><td><code>ReplicatedStorage ▸ Shared ▸ Configs</code></td><td><b>All the settings.</b> Nearly every chapter of this guide edits a script in here.</td></tr>
-    <tr><td><code>ReplicatedStorage ▸ Shared ▸ Assets</code></td><td>Models the game clones at runtime: <code>Eggs</code>, <code>Animals</code> (pets <i>and</i> guards), <code>Trails</code>, <code>Auras</code>, <code>Bats</code>, <code>Gradients</code> (rarity colours), <code>BillBoards</code>, <code>IceCrystal</code>, <code>AnimationsToReupload</code>.</td></tr>
+    <tr><td><code>ReplicatedStorage ▸ Shared ▸ Assets</code></td><td>Models and UI the game clones at runtime: <code>Trails</code>, <code>Auras</code>, <code>Bats</code>, <code>Gradients</code> (rarity colours), <code>BillBoards</code>, <code>IceCrystal</code>.</td></tr>
+    <tr><td><code>ServerStorage ▸ ServerAssets</code></td><td><code>Eggs</code> and <code>Animals</code> (pets <i>and</i> guards), each with a <code>Gold</code>, <code>Diamond</code> and <code>Rainbow</code> copy, plus <code>AnimationsToReupload</code>. Kept on the server so players don't download every model when they join; the game sends a player only the models it shows them.</td></tr>
     <tr><td><code>Workspace ▸ Functional</code></td><td>Invisible marker parts the scripts read: <code>EggsAreas</code> (where each area's nests go), <code>SpawnEggFloors</code> and <code>AreaEndAt</code> (one part per area), <code>EggGuardsSpawnPositions</code>, <code>CountdownPart</code>, <code>LeaderBoards</code>, <code>EventAreas</code>, <code>ZoneBorders</code>.</td></tr>
     <tr><td><code>ServerStorage ▸ ServerAssets ▸ Plots</code></td><td>The 15 base models <code>PlotLevel1</code>–<code>PlotLevel15</code>, one per base upgrade level.</td></tr>
     <tr><td><code>StarterGui</code></td><td>The UI: <code>HUD</code>, <code>Main</code> (all the pop-up frames), <code>BackpackGui</code>, <code>ObjectiveIndicator</code>. You can restyle it freely, but keep the names of frames and buttons, because the scripts find them by name.</td></tr>
@@ -255,7 +256,7 @@
 <h2><span class="n">3</span>Re-upload the animations</h2>
 <p class="lede">Required. Roblox only lets a game play animations owned by the game's owner (or by Roblox). The IDs in the template belong to the original author, so in your copy the guards, pets, carrying and treadmill running will stand frozen until you publish the animations yourself.</p>
 
-<div class="tip"><b>The raw animations are included.</b> Every animation ships as an editable <code>KeyframeSequence</code> in <code>ReplicatedStorage ▸ Shared ▸ Assets ▸ AnimationsToReupload</code>, so you have everything needed to republish them under your group.</div>
+<div class="tip"><b>The raw animations are included.</b> Every animation ships as an editable <code>KeyframeSequence</code> in <code>ServerStorage ▸ ServerAssets ▸ AnimationsToReupload</code>, so you have everything needed to republish them under your group.</div>
 
 <h3>3.1 What's in the folder</h3>
 <table>
@@ -272,7 +273,7 @@
   <li>Set the creator to <b>your group</b>, keep the name, and submit.</li>
   <li>Copy the new asset ID it shows.</li>
 </ol>
-<p>If you'd rather preview each animation first, open <b>Avatar ▸ Animation Editor</b> on the matching rig (drag a copy of the animal from <code>Assets ▸ Animals</code> into Workspace, or use an R15 dummy for the player clips). Load the sequence, then use <b>⋯ ▸ Publish to Roblox</b>.</p>
+<p>If you'd rather preview each animation first, open <b>Avatar ▸ Animation Editor</b> on the matching rig (drag a copy of the animal from <code>ServerAssets ▸ Animals</code> into Workspace, or use an R15 dummy for the player clips). Load the sequence, then use <b>⋯ ▸ Publish to Roblox</b>.</p>
 
 <h3>3.3 Paste the new IDs <span class="tag t-script">Script</span></h3>
 <span class="path">ReplicatedStorage ▸ Shared ▸ Configs ▸ Animations ▸ AnimationsConfig</span>
@@ -517,7 +518,7 @@ AdminConfig.OPEN_KEYBIND = Enum.KeyCode.P</code></pre>
     <tr><td><code>FREEZE_DURATION</code></td><td class="num">15</td><td>Seconds the FreezeGuards product lasts.</td></tr>
   </tbody>
 </table>
-<p>Each guard's own speed is the <code>Humanoid.WalkSpeed</code> of its model in <code>Assets ▸ Animals</code> (table in 2.2). A guard chases anyone carrying an egg <b>from its own area</b>, wherever they run, until they drop it, get caught or bank it at home. A red outline and a <b>!</b> appear over a guard while it chases. Guards also walk dropped eggs lying in their area (the area's part in <code>SpawnEggFloors</code>) back to their nests.</p>
+<p>Each guard's own speed is the <code>Humanoid.WalkSpeed</code> of its model in <code>ServerAssets ▸ Animals</code> (table in 2.2). A guard chases anyone carrying an egg <b>from its own area</b>, wherever they run, until they drop it, get caught or bank it at home. A red outline and a <b>!</b> appear over a guard while it chases. Guards also walk dropped eggs lying in their area (the area's part in <code>SpawnEggFloors</code>) back to their nests.</p>
 
 <h3>8.7 Growing &amp; hatching</h3>
 <p><code>Configs ▸ GrowingEggsConfig</code> holds the look and feel: prompt text and distances, the grow-and-wiggle animation, the hatch explosion, and the <b>Instant Grow</b> prompt on each growing egg (it sells the <code>GrowOneEgg</code> product). The <b>HatchSpeed2x</b> pass halves every <code>GrowTime</code>, and night makes eggs grow ×8 for 10 seconds (9.3).</p>
@@ -572,8 +573,8 @@ WARNING_MARKS = { 20, 15, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1 }   -- countdown toasts<
 <h3>10.1 A new egg and its pet</h3>
 <p>Example: a <b>Fox</b> that hatches from a <b>Fox Egg</b> in GreenFields.</p>
 <ol>
-  <li><span class="tag t-studio">Studio</span> <b>Egg model</b>: put a Model named exactly <code>Fox Egg</code> in <code>Assets ▸ Eggs</code>, with its <code>PrimaryPart</code> set. The easiest way is to duplicate an existing egg and restyle it.</li>
-  <li><span class="tag t-studio">Studio</span> <b>Pet model</b>: put a rigged Model named exactly <code>Fox</code> in <code>Assets ▸ Animals</code>, with a Humanoid and an Animator (duplicate a pet of a similar shape).</li>
+  <li><span class="tag t-studio">Studio</span> <b>Egg model</b>: put a Model named exactly <code>Fox Egg</code> in <code>ServerStorage ▸ ServerAssets ▸ Eggs</code>, with its <code>PrimaryPart</code> set. The easiest way is to duplicate an existing egg and restyle it.</li>
+  <li><span class="tag t-studio">Studio</span> <b>Pet model</b>: put a rigged Model named exactly <code>Fox</code> in <code>ServerStorage ▸ ServerAssets ▸ Animals</code>, with a Humanoid and an Animator (duplicate a pet of a similar shape).</li>
   <li><span class="tag t-script">Script</span> <b>EggsConfig</b>: add the egg definition, then add it to the area's odds list:
 <pre><code>["Fox Egg"] = { Rarity = "Rare", GrowTime = 15, Image = "rbxassetid://YOUR_ICON" },
 -- inside EggsPerArea.GreenFields:
@@ -586,7 +587,7 @@ WARNING_MARKS = { 20, 15, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1 }   -- countdown toasts<
 
 <h3>10.2 A new or replacement guard</h3>
 <ol>
-  <li><span class="tag t-studio">Studio</span> Put the guard's rigged model in <code>Assets ▸ Animals</code>, e.g. <code>Bear</code>. Its <code>Humanoid.WalkSpeed</code> is its chase speed.</li>
+  <li><span class="tag t-studio">Studio</span> Put the guard's rigged model in <code>ServerStorage ▸ ServerAssets ▸ Animals</code>, e.g. <code>Bear</code>. Its <code>Humanoid.WalkSpeed</code> is its chase speed.</li>
   <li><span class="tag t-studio">Studio</span> In <code>Workspace ▸ Functional ▸ EggGuardsSpawnPositions</code>, add a Part named exactly <code>Bear</code> where it should sleep, facing the way it should face. Give it a string attribute <code>Area</code> set to the area key, e.g. <code>WildWoods</code>. You can have more than one guard in an area.</li>
   <li><span class="tag t-script">Script</span> Add its four animations to <code>AnimationsConfig</code>: <code>BearSleep</code>, <code>BearWakeup</code>, <code>BearWalk</code>, <code>BearRun</code>.</li>
   <li>If it runs faster than the guard it replaces, raise that area's WalkSpeed line (7.1) so it can still be outrun.</li>

@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DailyRewardsConfig = require(ReplicatedStorage.Shared.Configs.DailyRewardsConfig)
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
+local RewardImages = require(ReplicatedStorage.Shared.Configs.RewardImages)
 
 export type PoolEntry = { Weight: number, Reward: DailyRewardsConfig.DailyReward }
 export type Tier = { IntervalMinutes: number, Pool: { PoolEntry } }
@@ -30,8 +31,8 @@ export type SlotDisplay = {
 	Color: Color3,
 }
 
-local CASH_BOOST_IMAGE = "rbxassetid://134920387119752"
-local SPEED_BOOST_IMAGE = "rbxassetid://118423533388439"
+local CASH_BOOST_IMAGE = RewardImages.MONEY_BOOST
+local SPEED_BOOST_IMAGE = RewardImages.SPEED_BOOST
 local FREEZE_GUARDS_IMAGE = "rbxassetid://74849469872550"
 
 local FreeGiftsConfig = {}

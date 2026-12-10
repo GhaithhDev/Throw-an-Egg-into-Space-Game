@@ -9,6 +9,7 @@ local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsServ
 --//Configs
 local CarrySpeedConfig = require(ReplicatedStorage.Shared.Configs.CarrySpeedConfig)
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
+local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
@@ -81,6 +82,9 @@ local spawnedSinceYield = 0
 -- the start of the morning rather than mid-night behind the barrier.
 local pendingAnnouncements: { { eggName: string, area: string } } = {}
 
+-- Rolls each fresh nest egg's mutation (MutationsConfig.RollEggMutation).
+local mutationRng = Random.new()
+
 -- Clusters EggsInEachArea nests around an EggsAreas marker part: the first two
 -- touch at the marker, every later one touches a random already-placed nest.
 -- MinX/MaxX (NumberValue children) bound the cluster along X.
@@ -108,7 +112,8 @@ local function SpawnEggsInArea(area: BasePart)
     end
 
     local function Place(position: Vector3, eggName: string, eggScale: number, radius: number)
-        local eggModel = SpawnsEggsService.SpawnEgg(eggName, eggScale, position, true, area.Name, EggsConfig.BABY_SCALE_FRACTION)
+        local mutation = MutationsConfig.RollEggMutation(mutationRng)
+        local eggModel = SpawnsEggsService.SpawnEgg(eggName, eggScale, position, true, area.Name, EggsConfig.BABY_SCALE_FRACTION, mutation)
         if eggModel then
             -- SpawnEgg(addNest = true) reparents eggModel into a nest Model
             -- before returning - grab that as the slot's permanent nest.
@@ -310,15 +315,16 @@ end
 -- Places a fresh egg back into the nest slot it originally came from (see
 -- the NestSlotIndex attribute threaded through CarryEggsService's carry/drop
 -- handling). No-ops if the slot can't be found - a rare edge case, not worth
--- a fallback that could reintroduce a retrieval loop.
-function AreaEggsService.RestockNest(area: string, nestSlotIndex: number?, eggName: string, eggScale: number)
+-- a fallback that could reintroduce a retrieval loop. The egg keeps its
+-- mutation: a guard bringing back a stolen Gold egg puts a Gold egg back.
+function AreaEggsService.RestockNest(area: string, nestSlotIndex: number?, eggName: string, eggScale: number, mutation: string?)
     local slots = AreaEggsService.EggsInNests[area]
     local slot = slots and nestSlotIndex and slots[nestSlotIndex]
     if not (slot and slot.nestModel and slot.nestModel.Parent) then
         return
     end
 
-    local eggModel = SpawnsEggsService.SpawnEgg(eggName, eggScale, slot.position, false, area, EggsConfig.BABY_SCALE_FRACTION)
+    local eggModel = SpawnsEggsService.SpawnEgg(eggName, eggScale, slot.position, false, area, EggsConfig.BABY_SCALE_FRACTION, mutation)
     if not eggModel then
         return
     end
@@ -345,7 +351,8 @@ local function PlaceInRandomNest(area: string, eggName: string, eggScale: number
 
     local slotIndex = candidates[math.random(#candidates)]
     local slot = AreaEggsService.EggsInNests[area][slotIndex]
-    local eggModel = SpawnsEggsService.SpawnEgg(eggName, eggScale, slot.position, true, area, EggsConfig.BABY_SCALE_FRACTION)
+    local mutation = MutationsConfig.RollEggMutation(mutationRng)
+    local eggModel = SpawnsEggsService.SpawnEgg(eggName, eggScale, slot.position, true, area, EggsConfig.BABY_SCALE_FRACTION, mutation)
     if not eggModel then
         return false
     end

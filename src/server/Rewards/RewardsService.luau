@@ -22,6 +22,7 @@ local DailyRewardsConfig = require(ReplicatedStorage.Shared.Configs.DailyRewards
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 
 --//Modules
+local ClaimShowcase = require(ReplicatedStorage.Shared.Modules.ClaimShowcase)
 local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
 
 --//Services
@@ -114,6 +115,7 @@ function RewardsService.Grant(player: Player, reward: DailyRewardsConfig.DailyRe
 	elseif resolved.Type == "Speed" then
 		DataManager.Add(player, "Speed", resolved.Amount)
 		TreadmillService.ApplySpeed(player)
+		ClaimShowcase.Speed(player, resolved.Amount)
 	elseif resolved.Type == "MoneyBoost" then
 		MoneyBoostService.Grant(player, resolved.DurationMinutes, resolved.Multiplier)
 	elseif resolved.Type == "SpeedBoost" then

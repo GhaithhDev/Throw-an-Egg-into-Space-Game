@@ -29,6 +29,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Modules
+local ClaimShowcase = require(ReplicatedStorage.Shared.Modules.ClaimShowcase)
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 
 --//Services
@@ -269,12 +270,16 @@ local function OnAcceptGiftRequest(player: Player)
 	-- BaseAnimals -> InventoryAnimals round trip: nothing outside the two
 	-- profile tables references an inventory id, so it stays unique.
 	if isEgg then
-		InventoryService.GrantEggWithId(player, gift.ItemId, removed.EggName, removed.EggScale)
+		InventoryService.GrantEggWithId(player, gift.ItemId, removed.EggName, removed.EggScale, removed.Mutation)
 	else
 		-- GrantAnimalWithId leaves the index alone (only GrantAnimal marks it),
 		-- but a gifted pet should still count as discovered for the receiver.
 		IndexService.MarkDiscovered(player, removed.AnimalName)
-		InventoryService.GrantAnimalWithId(player, gift.ItemId, removed.AnimalName, removed.Scale)
+		-- GrantAnimalWithId doesn't showcase (it's also the base -> backpack
+		-- move), but a received gift is a claim. Eggs showcase by themselves.
+		if InventoryService.GrantAnimalWithId(player, gift.ItemId, removed.AnimalName, removed.Scale, removed.Mutation) then
+			ClaimShowcase.Animal(player, removed.AnimalName, removed.Mutation)
+		end
 	end
 
 	Notify.Send(sender, "success", `Gift sent to {player.DisplayName}!`)

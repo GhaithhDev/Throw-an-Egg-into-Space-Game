@@ -18,20 +18,27 @@
 	replicate at any time. All of that lands normally while the HUD is away, and the next slide out reads
 	each element's live Position as its resting spot - so what comes back is
 	where the owner wants it, not a stale copy taken at boot.
+
+	A hide can keep some groups up (SetShown's `keep`, top-level HUD child
+	names - the tutorial's Treadmill step keeps Stats, so the speed it earns shows).
+	Then the HUD stays enabled for them, and the rest stay parked off screen
+	at the end of their slide, still held as mid-transition (SetRestingPosition
+	still reaches them), until they come back or the whole HUD goes away.
 ]]
 
 --//Services
-local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 --//Configs
 local HUDSlideConfig = require(ReplicatedStorage.Shared.Configs.UIEffects.HUDSlide)
-local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
 
 --//Packages
 local InstanceUtils = require(ReplicatedStorage.Shared.Packages.InstanceUtils)
 local UIRef = require(script.Parent.UIRef)
+
+--//Controllers
+local Floaty = require(script.Parent.Parent.UIEffects.Floaty)
 
 local OUT_TWEEN = TweenInfo.new(
 	HUDSlideConfig.OutTime,
@@ -64,18 +71,23 @@ type Entry = {
 	spanY: number?,
 	direction: string?,
 
-	-- Floaty was taken off for the slide and is owed back once it lands.
-	floatyHeld: boolean,
+	-- Whether it is on screen (or sliding there) as opposed to away.
+	shown: boolean,
 }
 
 local hud: ScreenGui? = nil
 local entries: { [GuiObject]: Entry } = {}
 
--- What is on screen, and what was last asked for. They differ only between a
--- SetShown and the deferred apply that acts on it.
-local shown = true
-local requested = true
+-- What was last asked for: the whole HUD, or only the kept groups. What is on
+-- screen is each entry's `shown`; the two differ only between a SetShown and
+-- the deferred apply that acts on it.
+local requestedShown = true
+local requestedKeep: { [string]: true }? = nil
 local applyQueued = false
+
+-- False while Init registers what is already there, so a group that starts
+-- hidden is parked on the spot rather than played off a HUD nobody saw.
+local booted = false
 
 -- Bumped by every transition, so a task.delay left over from the one before can
 -- tell it has been superseded and stay out of the way.
@@ -87,7 +99,7 @@ local generation = 0
 
 -- Taken from the element's rendered size rather than its authored Size, which is
 -- what makes it right for the ones under a UIAspectRatioConstraint
--- (SpeedBackground, Night/Morning), for ActiveBoosts, whose height is entirely
+-- (Stats, Night/Morning), for ActiveBoosts, whose height is entirely
 -- AutomaticSize, and for anything sized in offsets.
 --
 -- Only meaningful while the HUD is enabled and laid out, so the last good
@@ -190,26 +202,16 @@ end
 ------------------------------------------------------------------------
 
 -- Floaty rewrites Position every Heartbeat, so it and a slide tween would fight
--- over the same property. Taken off for the transition and given back once the
--- element is home, the same bracket PurchaseSpeedPopupController puts around its
--- own slide. Removing the tag runs Floaty's cleanup, which puts the element back
--- on its base position - which is why resting is read after this, not before.
+-- over the same property. Held for the transition and released once the element
+-- is home. Hold puts the element back on its base position on the spot - which is
+-- why resting is read after this, not before. (Not done by removing the tag: that
+-- cleanup is deferred, so resting picked up the bob and the button drifted.)
 local function holdFloaty(entry: Entry)
-	if entry.floatyHeld or not CollectionService:HasTag(entry.element, Tags.Floaty) then
-		return
-	end
-	entry.floatyHeld = true
-	CollectionService:RemoveTag(entry.element, Tags.Floaty)
+	Floaty.Hold(entry.element)
 end
 
 local function releaseFloaty(entry: Entry)
-	if not entry.floatyHeld then
-		return
-	end
-	entry.floatyHeld = false
-	if entry.element.Parent then
-		CollectionService:AddTag(entry.element, Tags.Floaty)
-	end
+	Floaty.Release(entry.element)
 end
 
 local function cancelTween(entry: Entry)
@@ -235,6 +237,36 @@ local function captureEndpoints(entry: Entry)
 	entry.resting = resting
 	entry.direction = directionFor(entry, resting)
 	entry.hidden = hiddenPositionFor(entry, resting, entry.direction :: string)
+end
+
+local function wanted(entry: Entry): boolean
+	return requestedShown or (requestedKeep ~= nil and requestedKeep[entry.groupName] == true)
+end
+
+-- Straight to off screen, no tween: for an element at rest under a disabled HUD
+-- that is about to be enabled for the groups being kept.
+local function park(entry: Entry)
+	cancelTween(entry)
+	measure(entry)
+	captureEndpoints(entry)
+	entry.element.Position = entry.hidden :: UDim2
+end
+
+-- A parked element is drawn (the HUD is enabled for the kept groups), so its
+-- off-screen spot must follow its size: one that arrived before it was laid out
+-- (no size yet) or that grows (ActiveBoosts gaining a row) would otherwise poke
+-- back onto the screen. Re-measured and snapped out again on every resize.
+local function keepParked(entry: Entry)
+	local hudGui = hud
+	if entry.shown or not entry.resting or not hudGui or not hudGui.Enabled then
+		return
+	end
+	if entry.tween and entry.tween.PlaybackState == Enum.PlaybackState.Playing then
+		return -- still sliding out (a size-pulsing effect resizes every frame); the next resize catches it
+	end
+	measure(entry)
+	entry.hidden = hiddenPositionFor(entry, entry.resting :: UDim2, entry.direction :: string)
+	entry.element.Position = entry.hidden :: UDim2
 end
 
 local function slideOut(entry: Entry)
@@ -280,49 +312,114 @@ end
 -- Transitions
 ------------------------------------------------------------------------
 
-local function apply(nextShown: boolean)
+-- Whether any element should be on screen, and whether any isn't where it
+-- should be.
+local function survey(): (boolean, boolean)
+	local anyShown, changed = false, false
+	for _, entry in entries do
+		local want = wanted(entry)
+		anyShown = anyShown or want
+		changed = changed or want ~= entry.shown
+	end
+	-- Also when the gui itself is off from what the entries need: a kept group
+	-- that registered under a disabled HUD, or keep naming groups not there.
+	local hudGui = hud :: ScreenGui
+	return anyShown, changed or anyShown ~= hudGui.Enabled
+end
+
+local function moveEntries(anyShown: boolean)
+	for _, entry in entries do
+		local want = wanted(entry)
+		if want and not entry.shown then
+			entry.shown = true
+			slideIn(entry)
+		elseif not want and entry.shown then
+			entry.shown = false
+			slideOut(entry)
+		elseif not want and anyShown and not entry.resting then
+			park(entry) -- at rest under a disabled HUD that is about to show again
+		end
+	end
+end
+
+local function apply()
 	local hudGui = hud
-	if not hudGui or nextShown == shown then
+	if not hudGui then
 		return
 	end
-	shown = nextShown
+	local anyShown, changed = survey()
+	if not changed then
+		return
+	end
 
 	generation += 1
 	local thisGeneration = generation
 
-	if nextShown then
-		for _, entry in entries do
-			slideIn(entry)
-		end
+	moveEntries(anyShown)
+	if anyShown then
 		-- After the elements are off screen, so no frame renders the HUD at rest.
 		hudGui.Enabled = true
-
-		task.delay(HUDSlideConfig.InTime, function()
-			if thisGeneration ~= generation then
-				return
-			end
-			for _, entry in entries do
-				settle(entry)
-			end
-		end)
-		return
 	end
 
-	for _, entry in entries do
-		slideOut(entry)
-	end
-
-	task.delay(HUDSlideConfig.OutTime, function()
+	task.delay(HUDSlideConfig.InTime, function()
 		if thisGeneration ~= generation then
 			return
+		end
+		for _, entry in entries do
+			if entry.shown and entry.resting then
+				settle(entry)
+			end
+		end
+	end)
+
+	task.delay(HUDSlideConfig.OutTime, function()
+		if thisGeneration ~= generation or anyShown then
+			return -- kept groups are up: the rest stay parked off screen
 		end
 		-- Both in one resumption: nothing renders between the HUD going dark and
 		-- the elements being put back.
 		hudGui.Enabled = false
 		for _, entry in entries do
-			settle(entry)
+			if entry.resting then
+				settle(entry)
+			end
 		end
 	end)
+end
+
+-- For an owner whose element's resting spot moves at runtime. At rest the element is theirs, so the write
+-- lands directly. Mid-transition the Position is ours and settle() would undo a
+-- direct write, so the new spot replaces the held endpoints instead, and a slide in
+-- already under way is retargeted to land on it.
+function HUDSlideController.SetRestingPosition(element: GuiObject, position: UDim2)
+	local entry = entries[element]
+	if not entry or not entry.resting then
+		element.Position = position
+		return
+	end
+
+	entry.resting = position
+	entry.hidden = hiddenPositionFor(entry, position, entry.direction :: string)
+	if entry.shown then
+		cancelTween(entry)
+		local tween = TweenService:Create(entry.element, IN_TWEEN, { Position = position })
+		entry.tween = tween
+		tween:Play()
+	end
+end
+
+-- Tweens a HUD element the caller owns to a new resting spot. At rest that's
+-- just the caller's own tween; mid-transition the Position is ours, so it goes
+-- through SetRestingPosition instead and lands when the slide does.
+function HUDSlideController.TweenRestingPosition(element: GuiObject, position: UDim2, tweenInfo: TweenInfo): Tween?
+	local entry = entries[element]
+	if entry and entry.resting then
+		HUDSlideController.SetRestingPosition(element, position)
+		return nil
+	end
+	local tween = TweenService:Create(element, tweenInfo, { Position = position })
+	tween:Play()
+	return tween
 end
 
 -- Deferred rather than run here, because SetHold can be called twice within one
@@ -331,8 +428,11 @@ end
 -- With an instant Enabled that never reached the renderer, and it still must
 -- not - task.defer resumes at the end of the resumption cycle, before the frame
 -- is drawn, so the pair collapses into nothing instead of playing a whole slide.
-function HUDSlideController.SetShown(nextShown: boolean)
-	requested = nextShown
+--
+-- `keep` (only read when hiding) names top-level HUD groups that stay up.
+function HUDSlideController.SetShown(nextShown: boolean, keep: { [string]: true }?)
+	requestedShown = nextShown
+	requestedKeep = if nextShown then nil else keep
 	if applyQueued then
 		return
 	end
@@ -340,7 +440,7 @@ function HUDSlideController.SetShown(nextShown: boolean)
 
 	task.defer(function()
 		applyQueued = false
-		apply(requested)
+		apply()
 	end)
 end
 
@@ -362,14 +462,19 @@ local function register(element: Instance, groupName: string)
 		spanX = nil,
 		spanY = nil,
 		direction = nil,
-		floatyHeld = false,
+		shown = true,
 	}
+	entry.shown = wanted(entry)
 	entries[element] = entry
 
 	local hudGui = hud :: ScreenGui
+	local resized = element:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		keepParked(entry)
+	end)
 	element.AncestryChanged:Connect(function()
 		if not element:IsDescendantOf(hudGui) then
 			entries[element] = nil
+			resized:Disconnect()
 		end
 	end)
 
@@ -379,11 +484,21 @@ local function register(element: Instance, groupName: string)
 	-- taken again at the next slide out.
 	measure(entry)
 
-	-- Arrived mid-transition: join it, so it isn't left on screen alone. A late
-	-- arrival while the HUD is simply away needs nothing at all - at rest under a
-	-- disabled ScreenGui is already what hidden looks like here.
-	if not shown and hudGui.Enabled then
-		slideOut(entry)
+	-- Not wanted on an enabled HUD (mid-transition, or kept groups are up):
+	-- join the others off screen so it isn't left on screen alone - parked on
+	-- the spot during Init, slid otherwise. A late arrival while the HUD is
+	-- simply away needs nothing at all - at rest under a disabled ScreenGui is
+	-- already what hidden looks like here.
+	if not entry.shown and hudGui.Enabled then
+		if booted then
+			slideOut(entry)
+		else
+			park(entry)
+		end
+	elseif entry.shown and not hudGui.Enabled and booted then
+		-- A kept group arriving while the HUD is away for everything else: the
+		-- gui has to come back on for it.
+		HUDSlideController.SetShown(requestedShown, requestedKeep)
 	end
 end
 
@@ -408,19 +523,19 @@ function HUDSlideController.Init()
 		local hudGui = resolved :: ScreenGui
 		hud = hudGui
 
+		-- Something took the HUD away before it was here to take away (the
+		-- tutorial's hold is the one that does this). Snapped rather than played:
+		-- the HUD has not been on screen yet, so there is nothing to animate off
+		-- it. With nothing kept the HUD just starts disabled, elements at rest;
+		-- with kept groups the others are parked as they register.
+		if not requestedShown and not (requestedKeep and next(requestedKeep)) then
+			hudGui.Enabled = false
+		end
+
 		InstanceUtils.ObserveChildren(hudGui, function(child)
 			registerGroup(child, child.Name)
 		end)
-
-		-- Something took the HUD away before it was here to take away (the
-		-- tutorial's forced hide is the one that does this). Snapped rather than
-		-- played: the HUD has not been on screen yet, so there is nothing to
-		-- animate off it - and with the elements left at rest this is already the
-		-- hidden state everything else here expects.
-		if not requested then
-			shown = false
-			hudGui.Enabled = false
-		end
+		booted = true
 	end)
 end
 
