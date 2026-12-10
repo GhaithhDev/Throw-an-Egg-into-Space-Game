@@ -575,12 +575,20 @@ WARNING_MARKS = { 20, 15, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1 }   -- countdown toasts<
 <ol>
   <li><span class="tag t-studio">Studio</span> <b>Egg model</b>: put a Model named exactly <code>Fox Egg</code> in <code>ServerStorage ▸ ServerAssets ▸ Eggs</code>, with its <code>PrimaryPart</code> set. The easiest way is to duplicate an existing egg and restyle it.</li>
   <li><span class="tag t-studio">Studio</span> <b>Pet model</b>: put a rigged Model named exactly <code>Fox</code> in <code>ServerStorage ▸ ServerAssets ▸ Animals</code>, with a Humanoid and an Animator (duplicate a pet of a similar shape).</li>
+  <li><span class="tag t-studio">Studio</span> <b>Mutated copies</b>: put a recoloured copy of each, with the same name, in the <code>Gold</code>, <code>Diamond</code> and <code>Rainbow</code> folders inside <code>ServerAssets ▸ Eggs</code> and <code>ServerAssets ▸ Animals</code> (e.g. <code>ServerAssets ▸ Eggs ▸ Gold ▸ Fox Egg</code>). A missing copy falls back to the normal model, with a warning in the output.</li>
   <li><span class="tag t-script">Script</span> <b>EggsConfig</b>: add the egg definition, then add it to the area's odds list:
-<pre><code>["Fox Egg"] = { Rarity = "Rare", GrowTime = 15, Image = "rbxassetid://YOUR_ICON" },
+<pre><code>["Fox Egg"] = {
+	Rarity = "Rare", GrowTime = 15, Image = "rbxassetid://YOUR_ICON",
+	MutationImages = { Gold = "rbxassetid://…", Diamond = "rbxassetid://…", Rainbow = "rbxassetid://…" },
+},
 -- inside EggsPerArea.GreenFields:
 { Name = "Fox Egg", Chance = 0.3 },</code></pre></li>
   <li><span class="tag t-script">Script</span> <b>AnimalsConfig</b>:
-<pre><code>Fox = { MoneyPerSecond = 120, HatchesFrom = "Fox Egg", Image = "rbxassetid://YOUR_ICON" },</code></pre></li>
+<pre><code>Fox = {
+	MoneyPerSecond = 120, HatchesFrom = "Fox Egg", Image = "rbxassetid://YOUR_ICON",
+	MutationImages = { Gold = "rbxassetid://…", Diamond = "rbxassetid://…", Rainbow = "rbxassetid://…" },
+},</code></pre>
+<code>MutationImages</code> is optional in both configs: a mutation without an icon shows the normal <code>Image</code>.</li>
   <li><span class="tag t-script">Script</span> <b>AnimationsConfig</b>: publish a walk cycle (chapter 3) and add <code>FoxWalk = "rbxassetid://…",</code></li>
 </ol>
 <p>That's all. The Animal Index, rewards, selling, player-to-player gifting and the admin Grant menus pick up the new egg and pet automatically. Adding a pet to an area makes that area's index page, and so its bat, one pet harder to complete.</p>
