@@ -22,11 +22,11 @@ local PlaytimeRewardsConfig = {}
 -- willing to sit in a fresh server.
 PlaytimeRewardsConfig.Tiers = {
 	{ Minutes = 5, Reward = { Type = "CashMinutes", Minutes = 2, Amount = 5_000, Image = "rbxassetid://108701568917800" } },
-	{ Minutes = 10, Reward = { Type = "SpeedMinutes", Minutes = 3, Amount = 2_000, Image = "rbxassetid://72395019481669" } },
-	{ Minutes = 15, Reward = { Type = "AreaEgg" } },
+	{ Minutes = 10, Reward = { Type = "PowerMinutes", Minutes = 3, Amount = 2_000, Image = "rbxassetid://100974275509385" } },
+	{ Minutes = 15, Reward = { Type = "AreaPet" } },
 	{ Minutes = 20, Reward = { Type = "CashMinutes", Minutes = 5, Amount = 10_000, Image = "rbxassetid://79110240248425" } },
-	{ Minutes = 30, Reward = { Type = "SpeedMinutes", Minutes = 5, Amount = 4_000, Image = "rbxassetid://138769738525923" } },
-	{ Minutes = 45, Reward = { Type = "AreaEgg", RareOdds = 3 } },
+	{ Minutes = 30, Reward = { Type = "PowerMinutes", Minutes = 5, Amount = 4_000, Image = "rbxassetid://100974275509385" } },
+	{ Minutes = 45, Reward = { Type = "AreaPet", RareOdds = 3 } },
 	{ Minutes = 60, Reward = { Type = "CashMinutes", Minutes = 10, Amount = 25_000, Image = "rbxassetid://81206330782536" } },
 	{ Minutes = 90, Reward = { Type = "AreaPet", RareOdds = 5 } },
 } :: { PlaytimeTier }

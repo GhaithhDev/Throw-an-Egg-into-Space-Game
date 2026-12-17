@@ -5,8 +5,8 @@
 -- the same name prefixed "IconRain", e.g. IconRainInterval = 0.2.
 return {
 	Presets = {
-		Boost = { "rbxassetid://118423533388439" },
-		Speed = { "rbxassetid://72395019481669", "rbxassetid://138769738525923", "rbxassetid://74860002530033" },
+		Boost = { "rbxassetid://100974275509385" },
+		Power = { "rbxassetid://100974275509385" },
 		Money = { "rbxassetid://108701568917800", "rbxassetid://79110240248425", "rbxassetid://81206330782536" },
 		Gamepasses = { "rbxassetid://105812458314052", "rbxassetid://134920387119752" },
 		Rebirth = { "rbxassetid://133695472218490" },

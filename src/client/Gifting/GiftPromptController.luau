@@ -34,8 +34,8 @@ local localCharacterConnections: { RBXScriptConnection } = {}
 
 local GiftPromptController = {}
 
--- Both inventory Tool builders stamp exactly one id - AnimalId for pets, EggId
--- for eggs. A bat has neither and isn't inventory stock, so it isn't giftable.
+-- The pet Tool builder stamps an AnimalId; any other Tool isn't inventory
+-- stock, so it isn't giftable.
 local function GetGiftableTool(): Tool?
 	local character = localPlayer and localPlayer.Character
 	local tool = character and character:FindFirstChildWhichIsA("Tool")
@@ -43,7 +43,7 @@ local function GetGiftableTool(): Tool?
 		return nil
 	end
 
-	if tool:GetAttribute("AnimalId") or tool:GetAttribute("EggId") then
+	if tool:GetAttribute("AnimalId") then
 		return tool
 	end
 

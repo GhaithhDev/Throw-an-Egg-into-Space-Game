@@ -15,9 +15,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 --//Configs
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
-local AnimationsConfig = require(ReplicatedStorage.Shared.Configs.Animations.AnimationsConfig)
+local ThrowConfig = require(ReplicatedStorage.Shared.Configs.ThrowConfig)
+local TrainingConfig = require(ReplicatedStorage.Shared.Configs.TrainingConfig)
 
 --//Packages
+local AnimationIds = require(ReplicatedStorage.Shared.Packages.AnimationIds)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 local AnimationController = {}
@@ -74,9 +76,12 @@ local function getTrack(animator: Animator, animationName: string): AnimationTra
 		return track
 	end
 
-	local animationId = AnimationsConfig[animationName]
-	if not animationId or animationId == "" then
-		warn("AnimationController: no animation configured for", animationName)
+	-- Also a Studio-only "kfs:" animation not published yet (AnimationIds).
+	local animationId = AnimationIds.Resolve(animationName)
+	if not animationId then
+		if not AnimationIds.IsUnpublished(animationName) then
+			warn("AnimationController: no animation configured for", animationName)
+		end
 		return nil
 	end
 
@@ -163,14 +168,17 @@ end
 
 -- Played on player characters on demand, with nothing else loading them first -
 -- downloaded up front so the first play isn't held back by the asset fetch.
-local PRELOADED_ANIMATIONS = { "RiderSitR15", "RiderSitR6", "Carry", "BatSwing", "PlayerTreadmillRun" }
+local PRELOADED_ANIMATIONS = { "RiderSitR15", "RiderSitR6", ThrowConfig.THROW_ANIMATION, TrainingConfig.CURL_ANIMATION }
 
 local function PreloadAnimations()
 	local animations = {}
 	for _, animationName in PRELOADED_ANIMATIONS do
-		local animation = Instance.new("Animation")
-		animation.AnimationId = AnimationsConfig[animationName]
-		table.insert(animations, animation)
+		local id = AnimationIds.Resolve(animationName)
+		if id then
+			local animation = Instance.new("Animation")
+			animation.AnimationId = id
+			table.insert(animations, animation)
+		end
 	end
 	ContentProvider:PreloadAsync(animations)
 end

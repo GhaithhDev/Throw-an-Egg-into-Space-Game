@@ -1,30 +1,30 @@
 local RebirthConfig = {}
 
 export type Tier = {
-	SpeedRequired: number,
+	PowerRequired: number,
 	Multiplier: number,
 }
 
--- Rebirths[n] is the n-th rebirth: the Speed stat the player must have reached
--- to perform it, and the treadmill Speed multiplier they keep once it's done.
--- A rebirth resets Speed back to a new player's, so each SpeedRequired is
+-- Rebirths[n] is the n-th rebirth: the Power stat the player must have reached
+-- to perform it, and the barbell Power multiplier they keep once it's done.
+-- A rebirth resets Power back to a new player's, so each PowerRequired is
 -- re-earned from scratch with the previous tier's Multiplier helping.
 RebirthConfig.Rebirths = {
-	[1] = { SpeedRequired = 100_000, Multiplier = 1.5 },
-	[2] = { SpeedRequired = 500_000, Multiplier = 2 },
-	[3] = { SpeedRequired = 2_500_000, Multiplier = 2.5 },
-	[4] = { SpeedRequired = 10_000_000, Multiplier = 3 },
-	[5] = { SpeedRequired = 50_000_000, Multiplier = 4 },
-	[6] = { SpeedRequired = 250_000_000, Multiplier = 5 },
-	[7] = { SpeedRequired = 1_000_000_000, Multiplier = 6 },
-	[8] = { SpeedRequired = 5_000_000_000, Multiplier = 8 },
-	[9] = { SpeedRequired = 20_000_000_000, Multiplier = 10 },
-	[10] = { SpeedRequired = 50_000_000_000, Multiplier = 12 },
+	[1] = { PowerRequired = 100_000, Multiplier = 1.5 },
+	[2] = { PowerRequired = 500_000, Multiplier = 2 },
+	[3] = { PowerRequired = 2_500_000, Multiplier = 2.5 },
+	[4] = { PowerRequired = 10_000_000, Multiplier = 3 },
+	[5] = { PowerRequired = 50_000_000, Multiplier = 4 },
+	[6] = { PowerRequired = 250_000_000, Multiplier = 5 },
+	[7] = { PowerRequired = 1_000_000_000, Multiplier = 6 },
+	[8] = { PowerRequired = 5_000_000_000, Multiplier = 8 },
+	[9] = { PowerRequired = 20_000_000_000, Multiplier = 10 },
+	[10] = { PowerRequired = 50_000_000_000, Multiplier = 12 },
 } :: { [number]: Tier }
 
 RebirthConfig.MAX_REBIRTHS = #RebirthConfig.Rebirths
 
--- The treadmill multiplier for a player who has done `rebirths` rebirths.
+-- The barbell multiplier for a player who has done `rebirths` rebirths.
 function RebirthConfig.GetMultiplier(rebirths: number): number
 	if rebirths <= 0 then
 		return 1

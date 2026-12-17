@@ -66,7 +66,7 @@ local notificationController
 local cards: { [number]: Frame } = {}
 -- Server time each tier unlocks at; nil until the first status lands.
 local readyAt: { [number]: number } = {}
--- [tierIndex][entryIndex] = the Egg / Pet an area entry will pay.
+-- [tierIndex][entryIndex] = the Pet an area entry will pay.
 local rolls: { [number]: { [number]: any } } = {}
 local wasReady: { [number]: boolean } = {}
 local statusLoaded = false
@@ -194,7 +194,7 @@ local function refreshStatus(): boolean
 				local entry = tier.Pool[rolled.Entry]
 				if entry and rolled.Name then
 					tierRolls[rolled.Entry] = {
-						Type = if entry.Reward.Type == "AreaPet" then "Pet" else "Egg",
+						Type = "Pet",
 						Name = rolled.Name,
 					}
 				end
@@ -224,12 +224,12 @@ local function pickWeighted(pool: { FreeGiftsConfig.PoolEntry }): number
 	return #pool
 end
 
--- Pets, free Freeze Guards and anything past x2 get the bigger fanfare.
+-- Pets and anything past x2 get the bigger fanfare.
 local function isRare(reward: any): boolean
-	if reward.Type == "Pet" or reward.Type == "FreezeGuards" then
+	if reward.Type == "Pet" then
 		return true
 	end
-	return (reward.Type == "MoneyBoost" or reward.Type == "SpeedBoost") and (reward.Multiplier or 2) > 2
+	return (reward.Type == "MoneyBoost" or reward.Type == "PowerBoost") and (reward.Multiplier or 2) > 2
 end
 
 local function playSfx(name: string): Sound?

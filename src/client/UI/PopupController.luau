@@ -12,7 +12,7 @@
 	The wiring is deliberately event-driven rather than a single pass: PlayerGui
 	replicates in pieces, so a frame, its ObjectValues, and the HUD button a
 	ToggleButton points at can each arrive at any time. Reading them once used to
-	leave the Index / Shop / egg / pet icons dead for the whole session whenever
+	leave the Index / Shop / pet icons dead for the whole session whenever
 	HUD landed after Main (see whenLinkResolves).
 ]]
 
@@ -43,7 +43,7 @@ local HOVER_TIME = 0.15
 
 -- Workspace.Functional.OpenFrames.<Name> parts trigger Main.<Name> open on
 -- approach - default radius, overridable per-part via an optional "Radius"
--- attribute (same attribute-driven convention as ObstaclePaths/TreadmillService).
+-- attribute (same attribute-driven convention as ObstaclePaths/TrainingService).
 local PROXIMITY_CHECK_INTERVAL = 0.1
 
 -- The whole HUD ScreenGui goes away while a panel is open, so a panel is never
@@ -152,6 +152,9 @@ function PopupController.IsAnyOpen(): boolean
 end
 
 function PopupController.Open(frame: Frame)
+	if PopupController.IsBlocked() then
+		return
+	end
 	ensureBlur()
 	if currentOpenFrame and currentOpenFrame ~= frame then
 		PopupController.Close(currentOpenFrame)
@@ -234,6 +237,41 @@ function PopupController.Close(frame: Frame)
 	-- Released as the close tween starts rather than on its Completed, so the HUD
 	-- is back while the panel is still sliding away.
 	refreshHudHold()
+end
+
+-- Holds that keep every panel shut, by name: a full-screen sequence (a throw)
+-- sets one so nothing pops up over it. While any is held, Open does nothing and
+-- the proximity triggers aren't checked; the auto-openers (daily, playtime and
+-- offline rewards) wait it out like they wait behind another panel (IsFree).
+local blockHolds: { [string]: boolean } = {}
+
+function PopupController.SetBlocked(key: string, blocked: boolean)
+	blockHolds[key] = if blocked then true else nil
+end
+
+function PopupController.IsBlocked(): boolean
+	return next(blockHolds) ~= nil
+end
+
+-- Closes whichever panel is open, if any.
+function PopupController.CloseCurrent()
+	if currentOpenFrame and currentOpenFrame.Visible then
+		PopupController.Close(currentOpenFrame)
+	end
+end
+
+-- Whether a panel that opens by itself may open now: nothing is blocking panels
+-- and no registered panel but `except` is showing.
+function PopupController.IsFree(except: Frame?): boolean
+	if PopupController.IsBlocked() then
+		return false
+	end
+	for frame in PopupController.restingPositions do
+		if frame ~= except and frame.Visible then
+			return false
+		end
+	end
+	return true
 end
 
 local function ensureUIScale(icon: GuiButton): UIScale
@@ -475,7 +513,7 @@ local function startProximityTriggers()
 			task.wait(PROXIMITY_CHECK_INTERVAL)
 			local character = LocalPlayer.Character
 			local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-			if not rootPart then
+			if not rootPart or PopupController.IsBlocked() then
 				continue
 			end
 			for part in trackedParts do

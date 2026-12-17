@@ -1,16 +1,13 @@
 --[[
 	NewItemPopupController
 
-	The "Treadmill Upgrade! / Base Upgrade! / New Trail! / New Aura!"
-	popup that slides down from the top of the screen when a Cash gain makes
+	The "Barbell Upgrade! / Base Upgrade! / New Trail! / New Aura!" popup that slides down from the top of the screen when a Cash gain makes
 	the next thing a feature sells affordable. AffordabilityService decides
 	when (a cash change, tutorial done) and fires Affordability.NewAffordable
 	(key, id); this queues them and shows one at a time in
 	Main.Frames.NewItemPopup (authored hidden in StarterGui, refilled for each
-	one) - in NewItemPopupConfig.ORDER (treadmill, base, trail, aura)
-	when several are waiting. NewItemPopupItems
-	fills it in, and its button takes the player to where they buy the item
-	(an upgrade buys it; a trail or aura opens its panel).
+	one) - in NewItemPopupConfig.ORDER (barbell, base, trail, aura) when several are waiting. NewItemPopupItems fills it in, and its
+	button takes the player to where they buy the item (an upgrade buys it; a trail or aura opens its panel).
 
 	A popup leaves when its Timer bar runs out, on its X, on Buy, or as soon as
 	it's stale: the key's Affordable<key> attribute moved off its id (bought,
@@ -29,7 +26,7 @@
 	  Body.Subtitle          "You can now buy" / "You can now upgrade to"
 	  Body.ItemName          the item's name
 	  Body.Price             its Cash cost
-	  Body.StatPill.Stat     what it gives ("+3 Animal Slots", "x2 Speed Boost")
+	  Body.StatPill.Stat     what it gives ("+3 Animal Slots", "x2 Power Boost")
 	  Body.IconCard.Icon     the item's image, or -
 	  Body.IconCard.Preview  a ViewportFrame showing its model
 	  Body.Buy               the raised button that upgrades / opens the panel

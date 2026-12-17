@@ -4,8 +4,7 @@ local ClaimShowcaseConfig = {}
 -- Assets.ClaimShowcase.
 ClaimShowcaseConfig.Kinds = {
 	Cash = "Cash",
-	Speed = "Speed",
-	Egg = "Egg",
+	Power = "Power",
 	Animal = "Animal",
 }
 

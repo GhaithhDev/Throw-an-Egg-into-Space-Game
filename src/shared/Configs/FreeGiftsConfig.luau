@@ -8,15 +8,14 @@
 	RewardsService pays them, and Weight is relative - the panel shows each
 	entry's share of its pool's total as the chance.
 
-	AreaEgg / AreaPet entries are rolled up front by FreeGiftsService (the same
+	AreaPet entries are rolled up front by FreeGiftsService (the same
 	RewardsService.RollReward the playtime tiers use), so the panel and the spin
-	strip show the exact egg or pet a spin would pay.
+	strip show the exact pet a spin would pay.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DailyRewardsConfig = require(ReplicatedStorage.Shared.Configs.DailyRewardsConfig)
-local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local RewardImages = require(ReplicatedStorage.Shared.Configs.RewardImages)
 
@@ -32,8 +31,7 @@ export type SlotDisplay = {
 }
 
 local CASH_BOOST_IMAGE = RewardImages.MONEY_BOOST
-local SPEED_BOOST_IMAGE = RewardImages.SPEED_BOOST
-local FREEZE_GUARDS_IMAGE = "rbxassetid://74849469872550"
+local POWER_BOOST_IMAGE = RewardImages.POWER_BOOST
 
 local FreeGiftsConfig = {}
 
@@ -46,34 +44,28 @@ FreeGiftsConfig.Tiers = {
 		IntervalMinutes = 5,
 		Pool = {
 			{ Weight = 32, Reward = { Type = "MoneyBoost", Multiplier = 2, DurationMinutes = 5, Image = CASH_BOOST_IMAGE } },
-			{ Weight = 32, Reward = { Type = "SpeedBoost", Multiplier = 2, DurationMinutes = 5, Image = SPEED_BOOST_IMAGE } },
-			{ Weight = 30, Reward = { Type = "AreaEgg" } },
-			{ Weight = 5.5, Reward = { Type = "AreaPet" } },
-			{ Weight = 0.5, Reward = { Type = "FreezeGuards", Amount = 1, Image = FREEZE_GUARDS_IMAGE } },
+			{ Weight = 32, Reward = { Type = "PowerBoost", Multiplier = 2, DurationMinutes = 5, Image = POWER_BOOST_IMAGE } },
+			{ Weight = 36, Reward = { Type = "AreaPet" } },
 		},
 	},
 	{
 		IntervalMinutes = 15,
 		Pool = {
 			{ Weight = 22, Reward = { Type = "MoneyBoost", Multiplier = 2, DurationMinutes = 10, Image = CASH_BOOST_IMAGE } },
-			{ Weight = 22, Reward = { Type = "SpeedBoost", Multiplier = 2, DurationMinutes = 10, Image = SPEED_BOOST_IMAGE } },
+			{ Weight = 22, Reward = { Type = "PowerBoost", Multiplier = 2, DurationMinutes = 10, Image = POWER_BOOST_IMAGE } },
 			{ Weight = 10, Reward = { Type = "MoneyBoost", Multiplier = 3, DurationMinutes = 5, Image = CASH_BOOST_IMAGE } },
-			{ Weight = 10, Reward = { Type = "SpeedBoost", Multiplier = 3, DurationMinutes = 5, Image = SPEED_BOOST_IMAGE } },
-			{ Weight = 28, Reward = { Type = "AreaEgg", RareOdds = 3 } },
-			{ Weight = 6, Reward = { Type = "AreaPet", RareOdds = 3 } },
-			{ Weight = 2, Reward = { Type = "FreezeGuards", Amount = 1, Image = FREEZE_GUARDS_IMAGE } },
+			{ Weight = 10, Reward = { Type = "PowerBoost", Multiplier = 3, DurationMinutes = 5, Image = POWER_BOOST_IMAGE } },
+			{ Weight = 36, Reward = { Type = "AreaPet", RareOdds = 3 } },
 		},
 	},
 	{
 		IntervalMinutes = 60,
 		Pool = {
 			{ Weight = 15, Reward = { Type = "MoneyBoost", Multiplier = 2, DurationMinutes = 30, Image = CASH_BOOST_IMAGE } },
-			{ Weight = 15, Reward = { Type = "SpeedBoost", Multiplier = 2, DurationMinutes = 30, Image = SPEED_BOOST_IMAGE } },
+			{ Weight = 15, Reward = { Type = "PowerBoost", Multiplier = 2, DurationMinutes = 30, Image = POWER_BOOST_IMAGE } },
 			{ Weight = 13, Reward = { Type = "MoneyBoost", Multiplier = 3, DurationMinutes = 10, Image = CASH_BOOST_IMAGE } },
-			{ Weight = 13, Reward = { Type = "SpeedBoost", Multiplier = 3, DurationMinutes = 10, Image = SPEED_BOOST_IMAGE } },
-			{ Weight = 24, Reward = { Type = "AreaEgg", RareOdds = 5 } },
-			{ Weight = 15, Reward = { Type = "AreaPet", RareOdds = 5 } },
-			{ Weight = 5, Reward = { Type = "FreezeGuards", Amount = 1, Image = FREEZE_GUARDS_IMAGE } },
+			{ Weight = 13, Reward = { Type = "PowerBoost", Multiplier = 3, DurationMinutes = 10, Image = POWER_BOOST_IMAGE } },
+			{ Weight = 44, Reward = { Type = "AreaPet", RareOdds = 5 } },
 		},
 	},
 } :: { Tier }
@@ -91,8 +83,7 @@ FreeGiftsConfig.RARITY_COLORS = {
 }
 
 local CASH_COLOR = Color3.fromRGB(60, 220, 60)
-local SPEED_COLOR = Color3.fromRGB(255, 214, 40)
-local FREEZE_COLOR = Color3.fromRGB(130, 220, 255)
+local POWER_COLOR = Color3.fromRGB(255, 214, 40)
 local FALLBACK_COLOR = Color3.new(1, 1, 1)
 
 function FreeGiftsConfig.GetChance(tier: Tier, entryIndex: number): number
@@ -108,18 +99,11 @@ function FreeGiftsConfig.FormatChance(chance: number): string
 	return `{math.floor(chance * 1000 + 0.5) / 10}%`
 end
 
-local function stripSuffix(name: string, suffix: string): string
-	if name:sub(-#suffix) == suffix then
-		return name:sub(1, -#suffix - 1)
-	end
-	return name
-end
-
 -- How one reward reads on a panel slot and on the spin strip. Pass the rolled
--- Egg / Pet for area entries; an unrolled one still gets a generic slot.
+-- Pet for area entries; an unrolled one still gets a generic slot.
 function FreeGiftsConfig.GetSlotDisplay(reward: DailyRewardsConfig.DailyReward): SlotDisplay
 	local image = DailyRewardsConfig.GetDisplay(reward)
-	if reward.Type == "MoneyBoost" or reward.Type == "SpeedBoost" then
+	if reward.Type == "MoneyBoost" or reward.Type == "PowerBoost" then
 		local isCash = reward.Type == "MoneyBoost"
 		local multiplier = `x{reward.Multiplier or 2}`
 		local minutes = reward.DurationMinutes or 0
@@ -128,29 +112,18 @@ function FreeGiftsConfig.GetSlotDisplay(reward: DailyRewardsConfig.DailyReward):
 			Amount = multiplier,
 			Duration = `{minutes}m`,
 			Name = multiplier,
-			Sub = `{if isCash then "CASH" else "SPEED"} {minutes}min`,
-			Color = if isCash then CASH_COLOR else SPEED_COLOR,
+			Sub = `{if isCash then "CASH" else "POWER"} {minutes}min`,
+			Color = if isCash then CASH_COLOR else POWER_COLOR,
 		}
-	elseif reward.Type == "FreezeGuards" then
-		local amount = reward.Amount or 1
-		return {
-			Image = image,
-			Amount = if amount > 1 then `x{amount}` else "",
-			Duration = "",
-			Name = "FREEZE",
-			Sub = "GUARDS",
-			Color = FREEZE_COLOR,
-		}
-	elseif reward.Type == "Egg" or reward.Type == "Pet" then
-		local isEgg = reward.Type == "Egg"
+	elseif reward.Type == "Pet" then
 		local name = reward.Name or ""
-		local rarity = if isEgg then EggsConfig.Eggs[name] and EggsConfig.Eggs[name].Rarity else AnimalsConfig.GetRarity(name)
+		local rarity = AnimalsConfig.GetRarity(name)
 		return {
 			Image = image,
 			Amount = "",
 			Duration = "",
-			Name = if isEgg then stripSuffix(name, " Egg") else name,
-			Sub = if isEgg then "EGG" else "PET",
+			Name = name,
+			Sub = "PET",
 			Color = rarity and FreeGiftsConfig.RARITY_COLORS[rarity] or FALLBACK_COLOR,
 		}
 	end

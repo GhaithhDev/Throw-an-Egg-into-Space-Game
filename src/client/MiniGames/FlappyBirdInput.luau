@@ -4,8 +4,8 @@
 	The flap controls while Main.Frames.FlappyBird is open: Space / gamepad A
 	through ContextActionService, and a click or tap anywhere on the Playfield.
 
-	Space is also the jump key, and a jump releases the treadmill lock
-	(TreadmillService's Jumping hook) - which would end the run the player is
+	Space is also the jump key, and a jump releases the barbell lock
+	(TrainingService's Jumping hook) - which would end the run the player is
 	being paid for. So the action sinks Space at a high priority, and the
 	Humanoid's Jumping state is switched off as well, which is what stops the
 	mobile jump button. Both come back on Disable.

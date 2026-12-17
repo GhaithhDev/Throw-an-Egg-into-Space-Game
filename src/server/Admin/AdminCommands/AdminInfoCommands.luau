@@ -19,6 +19,7 @@ local Workspace = game:GetService("Workspace")
 --//Configs
 local AdminConfig = require(ReplicatedStorage.Shared.Configs.AdminConfig)
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
+local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 
 --//Modules
 local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
@@ -53,14 +54,15 @@ local function CountKeys(map: { [any]: any }?): number
 	return count
 end
 
--- The best pet by base Cash/s, across the inventory and the base.
+-- The best pet by base Cash/s with its mutation, across the inventory and the base.
 local function BestPet(data): string
 	local bestName, bestRate = nil, -1
 	for _, list in { data.InventoryAnimals or {}, data.BaseAnimals or {} } do
 		for _, entry in list do
 			local pet = AnimalsConfig.Pets[entry.AnimalName]
-			if pet and pet.MoneyPerSecond > bestRate then
-				bestName, bestRate = entry.AnimalName, pet.MoneyPerSecond
+			local rate = if pet then pet.MoneyPerSecond * MutationsConfig.GetMultiplier(entry.Mutation) else 0
+			if pet and rate > bestRate then
+				bestName, bestRate = MutationsConfig.DisplayName(entry.AnimalName, entry.Mutation), rate
 			end
 		end
 	end
@@ -93,12 +95,12 @@ local function InspectLines(data, source: string): { string }
 	return {
 		`Data: {source}`,
 		`Cash: {FormatCash(data.Cash)}`,
-		`Speed: {NumberFormat.Format(data.Speed or 1)}   Rebirths: {data.Rebirths or 0}`,
+		`Power: {NumberFormat.Format(data.Power or 0)}   Rebirths: {data.Rebirths or 0}`,
 		`Pets: {CountKeys(data.InventoryAnimals)} in inventory, {CountKeys(data.BaseAnimals)} on base`,
-		`Eggs: {CountKeys(data.InventoryEggs)} in inventory, {CountKeys(data.GrowingEggs)} growing`,
+		`Best throw: {math.floor(data.BestHeight or 0)} studs`,
 		`Best pet: {BestPet(data)}`,
 		`Discovered: {CountKeys(data.DiscoveredAnimals)} animals`,
-		`Base level: {data.BaseLevel or 1}   Treadmill: {data.TreadmillLevel or 1}`,
+		`Base level: {data.BaseLevel or 1}   Barbell: {data.TrainingLevel or 1}`,
 		`Passes: {OwnedPasses(data)}`,
 		`Tutorial done: {if data.TutorialCompleted then "yes" else "no"}`,
 	}

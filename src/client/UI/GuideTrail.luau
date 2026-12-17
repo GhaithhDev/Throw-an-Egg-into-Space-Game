@@ -20,7 +20,7 @@
 	Reads from ReplicatedStorage.Shared.Assets.Tutorial.GuideArrow: a
 	BillboardGui whose ImageLabel "Arrow" points down at Rotation 0. Its Size
 	(studs) and image are styled in Studio; spacing, speed and fades come from
-	Configs/UIEffects/GuideTrail.
+	Configs/UIEffects/GuideTrail. Ported from Throw Food.
 ]]
 
 --//Services

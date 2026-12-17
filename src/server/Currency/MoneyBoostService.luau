@@ -2,8 +2,8 @@
 	MoneyBoostService
 
 	A temporary multiplier on passive pet income, granted by the "MoneyBoost"
-	reward type (see DailyRewardsConfig / RewardsService.Grant). The Speed twin
-	of this is SpeedBoostService, and this follows it deliberately: wall-clock
+	reward type (see DailyRewardsConfig / RewardsService.Grant). The Power twin
+	of this is PowerBoostService, and this follows it deliberately: wall-clock
 	expiry stamps in DataManager rather than a session timer, so the boost
 	survives a disconnect and grants stack additively on top of whatever time is
 	already left instead of discarding it.
@@ -85,7 +85,7 @@ end
 -- and each of those flows already sends its own summary toast naming the whole
 -- reward. A toast here would stack a second one on top of it. A future purchase
 -- path that grants a boost on its own should notify at its own call site, the
--- way SpeedBoostService does.
+-- way PowerBoostService does.
 function MoneyBoostService.Grant(player: Player, durationMinutes: number, multiplier: number?)
 	multiplier = multiplier or DEFAULT_MULTIPLIER
 	if type(durationMinutes) ~= "number" or durationMinutes <= 0 or type(multiplier) ~= "number" or multiplier <= 1 then

@@ -3,10 +3,6 @@ local SellConfig = {}
 -- A pet sells for this many seconds of its own passive income.
 SellConfig.PET_SECONDS_OF_INCOME = 60
 
--- An egg sells for this fraction of what the pet inside it would - selling an
--- egg skips the grow wait, so it shouldn't pay the same.
-SellConfig.EGG_FRACTION_OF_PET = 0.5
-
 -- Studs from a booth hitbox (Tags.SellAnimalsHitbox) within which the sell
 -- panel opens on its own (SellAnimalsController).
 SellConfig.OPEN_RANGE = 8

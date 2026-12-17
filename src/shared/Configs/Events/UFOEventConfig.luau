@@ -18,13 +18,13 @@ UFOEventConfig.TotalSequenceDuration = UFOEventConfig.CharacterMovingUpDuration
 	+ UFOEventConfig.ApplyingRewardDuration
 	+ UFOEventConfig.CharacterMovingDownDuration
 
--- Seconds of the player's base Speed/s (TreadmillService.GetBaseSpeedPerSecond:
--- treadmill level, Speed Pass, trail/aura - no timed boosts) granted per
+-- Seconds of the player's base Power/s (TrainingService.GetBasePowerPerSecond:
+-- barbell level, Power Pass, trail/aura - no timed boosts) granted per
 -- abduction, so the reward scales with progress like packs and daily rewards.
 UFOEventConfig.RewardSeconds = 60
 
-function UFOEventConfig.GetSpeedReward(speedPerSecond: number): number
-	return math.max(1, math.floor(speedPerSecond * UFOEventConfig.RewardSeconds))
+function UFOEventConfig.GetPowerReward(powerPerSecond: number): number
+	return math.max(1, math.floor(powerPerSecond * UFOEventConfig.RewardSeconds))
 end
 
 return UFOEventConfig

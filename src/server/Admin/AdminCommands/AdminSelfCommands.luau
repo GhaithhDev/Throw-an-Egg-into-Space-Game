@@ -5,14 +5,14 @@
 	(ok, message) for the admin's toast. A nil message means no toast, for
 	quiet background calls like Spectate's stream focus.
 
-	  Me tab    SetWalkSpeed, SetJump, SetInvisible, TeleportArea
+	  Me tab    SetSpeed, SetJump, SetInvisible, TeleportArea
 	  Mod tab   GoTo, Bring, SpectateFocus (only for a target in this
 	            server), Ban, Unban (universe-wide through Players:BanAsync,
 	            so the target can be anywhere or offline)
 
 	Speed and Jump are stored as the Player attributes AdminWalkSpeed and
 	AdminJumpHeight, so they survive a respawn: this module re-applies them
-	on CharacterAdded, and TreadmillService reads AdminWalkSpeed whenever it
+	on CharacterAdded, and TrainingService reads AdminWalkSpeed whenever it
 	works out a player's walk speed.
 ]]
 
@@ -31,7 +31,7 @@ local AdminText = require(script.Parent.AdminText)
 
 -- Injected in Start() from Services.
 local PlayerTeleportService
-local TreadmillService
+local TrainingService
 
 export type Command = (admin: Player, args: { [string]: any }) -> (boolean, string?)
 
@@ -86,14 +86,14 @@ local function ParseOptionalNumber(raw: unknown, max: number, label: string): (b
 	return true, math.clamp(value, 0, max)
 end
 
--- Walk speed goes through TreadmillService, which owns it (Speed stat, carried
--- eggs, a treadmill lock) and reads AdminWalkSpeed first.
+-- Walk speed goes through TrainingService, which owns it (a barbell
+-- lock holds it at 0) and reads AdminWalkSpeed first.
 local function ApplyMovement(player: Player)
 	local humanoid = GetHumanoid(player)
 	if not humanoid then
 		return
 	end
-	TreadmillService.ApplySpeed(player)
+	TrainingService.ApplyWalkSpeed(player)
 	humanoid.JumpHeight = player:GetAttribute("AdminJumpHeight") or StarterPlayer.CharacterJumpHeight
 end
 
@@ -109,7 +109,7 @@ end
 -- Me tab
 ------------------------------------------------------------------
 
-Commands.SetWalkSpeed = function(admin, args)
+Commands.SetSpeed = function(admin, args)
 	local ok, speed, err = ParseOptionalNumber(args.A, AdminConfig.MAX_WALK_SPEED, "speed")
 	if not ok then
 		return false, err
@@ -273,7 +273,7 @@ end
 
 function AdminSelfCommands.Start(Services: { [string]: any })
 	PlayerTeleportService = Services.PlayerTeleportService
-	TreadmillService = Services.TreadmillService
+	TrainingService = Services.TrainingService
 
 	Players.PlayerAdded:Connect(WatchCharacter)
 	for _, player in Players:GetPlayers() do

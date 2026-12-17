@@ -22,7 +22,7 @@ end
 -- Clears the plot's current contents and clones in the base model matching `upgradeLevel`,
 -- positioned at `spawnLocation`. Reused for both the initial server-start reset and
 -- releasing a plot back to unowned - both cases want a genuinely empty plot, so wiping
--- everything (sign/pen-door/BaseAnimals/GrowingEggs/HatchShowcase) is correct here.
+-- everything (sign/pen-door/BaseAnimals) is correct here.
 function PlotBaseSpawner.SpawnBase(plotFolder: Instance, spawnLocation: BasePart, upgradeLevel: string): Model?
 	local baseAsset = plotAssets:FindFirstChild("PlotLevel" .. upgradeLevel)
 	if not baseAsset then
@@ -41,7 +41,7 @@ end
 
 -- Same swap as SpawnBase, but only replaces the plot's base Model instead of
 -- clearing the whole plot folder - used for a live base-level upgrade, where
--- BaseAnimals/GrowingEggs/HatchShowcase are siblings of the base (not
+-- BaseAnimals are siblings of the base (not
 -- children of it) and shouldn't be touched: an upgrade doesn't move or
 -- despawn anything placed in the base, only the structure around it changes.
 function PlotBaseSpawner.SwapBaseModel(plotFolder: Instance, spawnLocation: BasePart, upgradeLevel: string): Model?

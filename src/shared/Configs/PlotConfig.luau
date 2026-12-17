@@ -18,4 +18,9 @@ PlotConfig.ICON_WORLD_OFFSET = Vector3.new(0, -5, 0)
 -- (PlotController.InBaseChanged).
 PlotConfig.IN_BASE_HEIGHT_PADDING = 10
 
+-- Studs kept clear from the base's bounding-box edge - a placement click that
+-- lands inside the raw bounding box but within this distance of its edge is
+-- still rejected (AnimalsService.IsWithinBase, PlacementPreviewController).
+PlotConfig.BASE_EDGE_PADDING = 3
+
 return PlotConfig

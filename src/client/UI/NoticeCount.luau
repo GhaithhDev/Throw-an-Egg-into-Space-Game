@@ -6,7 +6,7 @@
 	rewards, are waiting. The digits are a Shared/Assets/NoticeCount clone
 	parented inside the Notice itself, so they keep its position, size, tilt
 	and Wiggle; the "!" image underneath is just made transparent. Notices
-	that mean a single yes/no (Rebirth, X2Speed, ...) keep setting Visible
+	that mean a single yes/no (Rebirth, X2Power, ...) keep setting Visible
 	themselves.
 ]]
 

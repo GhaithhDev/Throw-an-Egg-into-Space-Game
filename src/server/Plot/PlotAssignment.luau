@@ -6,7 +6,6 @@ local Workspace = game:GetService("Workspace")
 
 local AnimalsService = require(ServerScriptService.Server.NPCs.AnimalsService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
-local GrowingEggsService = require(ServerScriptService.Server.Eggs.GrowingEggsService)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
 local PlotBaseSpawner = require(script.Parent.PlotBaseSpawner)
@@ -124,7 +123,7 @@ end
 
 -- Only used for a fresh assignment (join/rejoin), where the plot folder is
 -- genuinely empty (PlotBaseSpawner.SpawnBase cleared it, or ReleasePlot did
--- on the previous owner's way out) - BaseAnimals/GrowingEggs have nothing to
+-- on the previous owner's way out) - BaseAnimals has nothing to
 -- restore from until this runs once.
 local function SetupOwnedBase(plotFolder: Instance, player: Player, upgradeLevel: string)
 	local base = UpdatePlotBase(plotFolder, upgradeLevel)
@@ -133,7 +132,6 @@ local function SetupOwnedBase(plotFolder: Instance, player: Player, upgradeLevel
 	end
 
 	SpawnPlotNPCs(plotFolder, player)
-	GrowingEggsService.RestoreGrowingEggs(plotFolder, player)
 	AnimalsService.RestoreBaseAnimals(plotFolder, player)
 end
 
@@ -159,7 +157,7 @@ end
 -- Called by PlotUpgradeService after a successful base-level upgrade, so the
 -- new level's model reflects PlayerData.BaseLevel immediately, without
 -- requiring a rejoin. Only the base Model itself is swapped (SwapPlotBaseModel) -
--- BaseAnimals/GrowingEggs/HatchShowcase are siblings of the base, not children
+-- BaseAnimals is a sibling of the base, not a child
 -- of it, and an upgrade doesn't move or despawn anything placed there, so
 -- there's nothing to restore.
 function PlotAssignment.RefreshPlotBase(player: Player)

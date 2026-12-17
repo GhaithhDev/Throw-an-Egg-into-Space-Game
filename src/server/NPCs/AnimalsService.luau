@@ -1,16 +1,14 @@
 --[[
 	AnimalsService
 
-	Spawns and wanders the animal a hatched egg turns into, inside the
-	hatching player's own base. Animals are never persisted as world
-	Instances between sessions - only PlayerData.BaseAnimals (species, scale,
-	offset from the base's Root part) is saved, and SpawnBaseAnimal re-derives
-	the world Model from that data every time a player's base is (re)assigned,
-	exactly like GrowingEggsService.SpawnGrowingEgg re-derives growing eggs
-	from PlayerData.GrowingEggs.
+	Spawns and wanders the animals a player has placed in their own base.
+	Animals are never persisted as world Instances between sessions - only
+	PlayerData.BaseAnimals (species, scale, offset from the base's Root part)
+	is saved, and SpawnBaseAnimal re-derives the world Model from that data
+	every time a player's base is (re)assigned.
 
 	Movement/spawn/despawn/loop plumbing lives in PathfindingAgent (shared
-	with EggGuardsService and any future pathfinding NPC service); everything
+	with any future pathfinding NPC service); everything
 	below is base-animal-specific: a plain 2-state Idle/Wandering FSM with a
 	single Walk animation (there's deliberately no Run track wired up here at
 	all - a base animal only ever walks).
@@ -28,11 +26,9 @@ local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local AnimationsConfig = require(ReplicatedStorage.Shared.Configs.Animations.AnimationsConfig)
 local BaseUpgradesConfig = require(ReplicatedStorage.Shared.Configs.BaseUpgradesConfig)
 local BoostPassesConfig = require(ReplicatedStorage.Shared.Configs.BoostPassesConfig)
-local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsConfig)
 local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
-local WeightConfig = require(ReplicatedStorage.Shared.Configs.WeightConfig)
 
 --//Packages
 local AnimalStatsGui = require(ReplicatedStorage.Shared.Packages.AnimalStatsGui)
@@ -54,14 +50,12 @@ local MonetizationService = require(ServerScriptService.Server.Monetization.Mone
 -- their Start(Services) injection rather than requiring it back.
 local IncomeBoosts = require(ServerScriptService.Server.Currency.IncomeBoosts)
 local MountService = require(ServerScriptService.Server.Mount.MountService)
-local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
 local plotSpawns = Workspace:WaitForChild("Functional"):WaitForChild("Spawns"):WaitForChild("Plots")
 
 -- Offset is stored as plain X/Y/Z numbers, not a Vector3 - DataStores can
--- only hold UTF-8/JSON-safe data, same reasoning as GrowingEggsService's
--- GrowingEggData.
+-- only hold UTF-8/JSON-safe data.
 --
 -- OffsetIsLocal: true means Offset is base.PrimaryPart.CFrame:PointToObjectSpace(position)
 -- (rotation-safe - restores to the same relative spot no matter which way the
@@ -72,11 +66,10 @@ local plotSpawns = Workspace:WaitForChild("Functional"):WaitForChild("Spawns"):W
 -- likely relocating) it under the new one.
 type BaseAnimalData = {
 	AnimalName: string,
+	Mutation: string?,
 	Scale: number,
 	Offset: { X: number, Y: number, Z: number },
 	OffsetIsLocal: boolean?,
-	-- A MutationsConfig name (Gold, Diamond, Rainbow); nil for a normal animal.
-	Mutation: string?,
 }
 
 local AnimalsService = {}
@@ -97,20 +90,6 @@ local function GetBaseAnimalsFolder(plotFolder: Instance): Folder
 	if not folder then
 		folder = Instance.new("Folder")
 		folder.Name = "BaseAnimals"
-		folder.Parent = plotFolder
-	end
-	return folder :: Folder
-end
-
--- Transient holding folder for a hatch showcase's temporary model - kept
--- separate from GetBaseAnimalsFolder/GrowingEggs so this throwaway prop is
--- never mistaken for a real growing egg or base animal by either's own scan
--- loop.
-local function GetShowcaseFolder(plotFolder: Instance): Folder
-	local folder = plotFolder:FindFirstChild("HatchShowcase")
-	if not folder then
-		folder = Instance.new("Folder")
-		folder.Name = "HatchShowcase"
 		folder.Parent = plotFolder
 	end
 	return folder :: Folder
@@ -181,19 +160,17 @@ local function GetRig(player: Player): Model?
 	return rig
 end
 
--- `base`'s bounding box shrunk on X/Z by GrowingEggsConfig.EDGE_PADDING plus
+-- `base`'s bounding box shrunk on X/Z by PlotConfig.BASE_EDGE_PADDING plus
 -- `inset`: the box's CFrame and the half-extents left (never negative).
 local function GetBaseInterior(base: Model, inset: number?): (CFrame, number, number)
 	local cframe, size = base:GetBoundingBox()
-	local margin = GrowingEggsConfig.EDGE_PADDING + (inset or 0)
+	local margin = PlotConfig.BASE_EDGE_PADDING + (inset or 0)
 	return cframe, math.max(size.X / 2 - margin, 0), math.max(size.Z / 2 - margin, 0)
 end
 
 -- Is `position` inside `base`'s bounding box, kept back from the edge by
--- GrowingEggsConfig.EDGE_PADDING (X/Z only) - identical check to
--- GrowingEggsService.IsWithinBase, duplicated here rather than requiring
--- that service (which would create a require cycle, since GrowingEggsService
--- already requires AnimalsService).
+-- PlotConfig.BASE_EDGE_PADDING (X/Z only) - the same check
+-- PlacementPreviewController draws the ghost's tint from.
 local function IsWithinBase(base: Model, position: Vector3): boolean
 	local cframe, halfX, halfZ = GetBaseInterior(base)
 	local relative = cframe:PointToObjectSpace(position)
@@ -208,55 +185,8 @@ local function ClampIntoBase(base: Model, position: Vector3, inset: number): Vec
 	return cframe:PointToWorldSpace(Vector3.new(math.clamp(relative.X, -halfX, halfX), relative.Y, math.clamp(relative.Z, -halfZ, halfZ)))
 end
 
--- Glues a Trail to `part` (own copy of GrowingEggsService.AddPartTrail's
--- Attachment+Trail technique - Attachments at its top/bottom so the trail
--- reads as a streak behind it, not a single point).
-local function AddPartTrail(part: BasePart, lifetime: number): Trail
-	local halfHeight = part.Size.Y / 2
-
-	local attachment0 = Instance.new("Attachment")
-	attachment0.Name = "TrailAttachment0"
-	attachment0.Position = Vector3.new(0, halfHeight, 0)
-	attachment0.Parent = part
-
-	local attachment1 = Instance.new("Attachment")
-	attachment1.Name = "TrailAttachment1"
-	attachment1.Position = Vector3.new(0, -halfHeight, 0)
-	attachment1.Parent = part
-
-	local trail = Instance.new("Trail")
-	trail.Attachment0 = attachment0
-	trail.Attachment1 = attachment1
-	trail.Lifetime = lifetime
-	trail.Color = ColorSequence.new(Color3.new(1, 1, 1))
-	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.2),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	trail.WidthScale = NumberSequence.new(1, 0)
-	trail.Parent = part
-
-	return trail
-end
-
--- White highlight so the showcase model reads clearly against its
--- surroundings while it spins/flies - Adornee'd to the whole model rather
--- than one part.
-local function AddShowcaseHighlight(model: Model): Highlight
-	local highlight = Instance.new("Highlight")
-	highlight.FillColor = Color3.new(1, 1, 1)
-	highlight.OutlineColor = Color3.new(1, 1, 1)
-	highlight.FillTransparency = AnimalsConfig.SHOWCASE_HIGHLIGHT_FILL_TRANSPARENCY
-	highlight.OutlineTransparency = AnimalsConfig.SHOWCASE_HIGHLIGHT_OUTLINE_TRANSPARENCY
-	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-	highlight.Adornee = model
-	highlight.Parent = model
-	return highlight
-end
-
 -- Never trust a computed wander point's raw Y - raycast straight down from
--- well above it to find the real floor there (same technique as
--- GrowingEggsService.SnapToGround / CarryEggsService.GetGroundPosition).
+-- well above it to find the real floor there.
 local function SnapToGround(position: Vector3, excludeModel: Instance): Vector3?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -267,60 +197,11 @@ local function SnapToGround(position: Vector3, excludeModel: Instance): Vector3?
 	return result and result.Position or nil
 end
 
--- (egg's overall size / animal template's own overall size) * SCALE_MULTIPLIER -
--- overall size is the cube root of bounding-box volume (ModelUtils.GetOverallSize),
--- not a footprint radius - a footprint-radius match only guarantees the animal's
--- longest horizontal axis equals the egg's diameter, leaving an elongated animal
--- (e.g. a Scorpion) badly undersized on its other two axes. Matching volume instead
--- is the closest a single uniform scale factor can get two differently-shaped
--- models to read as the same overall size.
-local function ComputeAnimalScale(eggName: string, eggScale: number, animalName: string): number?
-	local eggSize = SpawnsEggsService.GetEggOverallSize(eggName, eggScale)
-	local template = MutationModels.GetAnimal(animalName)
-	if not (eggSize and template) then
-		return nil
-	end
-
-	local _, size = template:GetBoundingBox()
-	local animalSize = ModelUtils.GetOverallSize(size)
-	if animalSize <= 0 then
-		return nil
-	end
-
-	return (eggSize / animalSize) * AnimalsConfig.SCALE_MULTIPLIER
-end
-
--- Memoized: a pure function of static replicated assets (egg/animal template
--- bounding boxes never change at runtime), so it only ever needs computing
--- once per species.
-local baselineScaleCache: { [string]: number } = {}
-
-local function GetBaselineScale(animalName: string): number?
-	local cached = baselineScaleCache[animalName]
-	if cached then
-		return cached
-	end
-
-	local petConfig = AnimalsConfig.Pets[animalName]
-	local baseline = petConfig and ComputeAnimalScale(petConfig.HatchesFrom, 1, animalName)
-	if baseline then
-		baselineScaleCache[animalName] = baseline
-	end
-	return baseline
-end
-
--- 1 at a common (EggScale = 1) roll, growing linearly with how much bigger
--- than that baseline this specific animal's roll turned out - mathematically
--- equal to the animal's raw EggScale roll (ComputeAnimalScale is linear in
--- eggScale, so the species-specific egg/animal-size-ratio constant cancels
--- out of this ratio), recovered here from the persisted Scale without
--- needing to persist EggScale separately.
+-- The animal's size roll (AnimalsConfig.RollScale), recovered from its
+-- persisted Scale: 1 at the smallest roll, growing linearly with how much
+-- bigger than its BaseScale this particular animal turned out.
 function AnimalsService.GetSizeMoneyMultiplier(animalName: string, scale: number): number
-	local baseline = GetBaselineScale(animalName)
-	if not baseline or baseline <= 0 then
-		return 1
-	end
-	return scale / baseline
+	return AnimalsConfig.GetRollForScale(animalName, scale)
 end
 
 -- What one placed animal earns per second: its species rate, scaled by how big
@@ -338,18 +219,13 @@ end
 -- (CurrencyService.GetIncomePerSecond) is boosted too - and that figure sizes
 -- every progress-scaled reward and pack. CurrencyService.GetBaseIncomePerSecond
 -- is what divides it back out; see the note there.
---
--- `mutation` (Gold, Diamond, Rainbow) multiplies it by the mutation's
--- Multiplier; nil or unknown is a normal animal.
 function AnimalsService.GetAnimalMoneyPerSecond(player: Player, animalName: string, scale: number, mutation: string?): number
 	local petConfig = AnimalsConfig.Pets[animalName]
 	if not petConfig then
 		return 0
 	end
 
-	local perSecond = petConfig.MoneyPerSecond
-		* AnimalsService.GetSizeMoneyMultiplier(animalName, scale)
-		* MutationsConfig.GetMultiplier(mutation)
+	local perSecond = petConfig.MoneyPerSecond * AnimalsService.GetSizeMoneyMultiplier(animalName, scale) * MutationsConfig.GetMultiplier(mutation)
 
 	local money2x = BoostPassesConfig.Money2x
 	if MonetizationService.OwnsPass(player, "Boosts", money2x.PassId) then
@@ -362,8 +238,8 @@ function AnimalsService.GetAnimalMoneyPerSecond(player: Player, animalName: stri
 end
 
 -- Picks a uniform-random point inside `base`'s own bounding box, inset by
--- GrowingEggsConfig.EDGE_PADDING on X/Z (the same "3 studs from the edge"
--- padding GrowingEggsService.IsWithinBase uses for egg placement) - a
+-- PlotConfig.BASE_EDGE_PADDING on X/Z (the same "3 studs from the edge"
+-- padding IsWithinBase uses for placement) - a
 -- bigger/upgraded base naturally gives more room to roam since this is
 -- computed straight from the base's real bounding box, not a fixed radius.
 -- Retries a few times if a pick fails to ground-snap (e.g. lands over a
@@ -391,8 +267,7 @@ local function getAgentHeight(model: Model): number
 	return model:GetExtentsSize().Y
 end
 
--- Ignores Y, same reasoning as EggGuardsService.horizontalDistance - the
--- animal's root sits at a different height than the ground target it's
+-- Ignores Y - the animal's root sits at a different height than the ground target it's
 -- walking toward.
 local function horizontalDistance(a: Vector3, b: Vector3): number
 	return Vector2.new(a.X - b.X, a.Z - b.Z).Magnitude
@@ -602,9 +477,9 @@ local function AddStatsGui(model: Model, animalName: string)
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	end
 end
--- Reusable spawn function used both for a fresh hatch and session-restore.
+-- Reusable spawn function used both for a fresh placement and session-restore.
 -- `data.Offset` (base.PrimaryPart.CFrame:PointToObjectSpace(spawnPosition),
--- captured once at hatch time) is the sole source of truth for where the
+-- captured once at placement time) is the sole source of truth for where the
 -- animal belongs, so both call sites resolve to the same spot regardless of
 -- which way the assigned plot happens to be facing.
 --
@@ -624,7 +499,7 @@ function AnimalsService.SpawnBaseAnimal(
 	end
 
 	local template = MutationModels.GetAnimal(data.AnimalName, data.Mutation)
-	if not template then
+	if not template or not template:IsA("Model") then
 		warn(`AnimalsService: no template found for animal "{data.AnimalName}" - skipping`)
 		return nil
 	end
@@ -635,14 +510,8 @@ function AnimalsService.SpawnBaseAnimal(
 		else base.PrimaryPart.Position - offset -- legacy world-space data, unchanged behavior
 
 	local model = template:Clone()
-	-- The stats label and plot card read the mutation off the model, so it's set
-	-- here rather than trusted to be saved on every mutated template.
-	model:SetAttribute("Mutation", data.Mutation)
 
-	model:SetAttribute(
-		"MoneyPerSecond",
-		AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale, data.Mutation)
-	)
+	model:SetAttribute("MoneyPerSecond", AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale, data.Mutation))
 
 	if data.Scale >= 1 then
 		AddStatsGui(model, data.AnimalName)
@@ -666,16 +535,15 @@ function AnimalsService.SpawnBaseAnimal(
 	-- Set before SpawnNPC, which is what parents the model: an attribute written
 	-- after the model is already in the world replicates as its own delta, and
 	-- WeightHoverController's ChildAdded gate reads AnimalId the moment the
-	-- model appears with no retry if it isn't there yet. None of these depend on
-	-- the model being parented - GetBoundingBox works unparented - so this is
-	-- the same order SpawnBareEgg already uses for EggName/WeightKg.
+	-- model appears with no retry if it isn't there yet. This doesn't depend on
+	-- the model being parented.
 	model:SetAttribute("AnimalId", animalId)
 
-	-- Computed once here (covers both a fresh hatch-placement and every
-	-- rejoin's RestoreBaseAnimals respawn) and cached as an Attribute so the
-	-- client hover controller never has to touch GetBoundingBox() itself.
-	local _, size = model:GetBoundingBox()
-	model:SetAttribute("WeightKg", WeightConfig.ComputeWeight(size))
+	-- The same weight its Tool shows, set on both a fresh placement and a
+	-- rejoin's respawn for the client hover controller to read. Not measured off
+	-- this model: it already wears its stats gui, whose invisible root part
+	-- stands above its head and would count as part of the animal.
+	model:SetAttribute("WeightKg", InventoryService.GetAnimalWeight(data.AnimalName, data.Scale))
 
 	local state = PathfindingAgent.SpawnNPC({
 		model = model,
@@ -725,118 +593,7 @@ function AnimalsService.SpawnBaseAnimal(
 	return model
 end
 
--- Flight phase of the showcase: stamps when the flight starts, and each
--- client flies the animal from where its spin ended to its owner's live
--- position (HatchShowcaseController), then once the flight's had time to
--- finish, destroys the temporary model. The animal itself was saved at the
--- hatch and its Tool lands at the same moment (InventoryService.GrantAnimalAfter).
--- ShowcaseTarget is only the fallback for a client the owner's character
--- hasn't streamed to.
-local function StartShowcaseFlight(model: Model, primaryPart: BasePart, player: Player)
-	if not model.Parent then
-		return
-	end
-
-	local rig = player.Character
-	local hrp = rig and rig:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if hrp then
-		primaryPart:SetAttribute("ShowcaseTarget", hrp.CFrame * CFrame.new(AnimalsConfig.SHOWCASE_TARGET_OFFSET))
-	end
-
-	AddPartTrail(primaryPart, AnimalsConfig.SHOWCASE_TRAIL_LIFETIME)
-	primaryPart:SetAttribute("ShowcaseFlightStartTime", Workspace:GetServerTimeNow())
-
-	task.delay(AnimalsConfig.SHOWCASE_FLIGHT_TIME, function()
-		model:Destroy()
-	end)
-end
-
--- "It hatched!": a temporary, non-wandering copy of the animal appears at
--- the egg's explosion point, spins in place, then flies to the player and
--- (once the flight's finished) its inventory Tool appears - see
--- SpawnAnimalFromHatch. This model is never a real NPC (no PathfindingAgent,
--- no Humanoid) - it's a static prop being tweened/bezier-flown, exactly like
--- ExplodeEgg's own scattering parts.
-local function PlayHatchShowcase(
-	plotFolder: Instance,
-	player: Player,
-	animalName: string,
-	scale: number,
-	spawnPosition: Vector3,
-	mutation: string?
-)
-	local template = MutationModels.GetAnimal(animalName, mutation)
-	if not template then
-		warn(`AnimalsService: no template found for animal "{animalName}" - skipping showcase`)
-		return
-	end
-
-	local model = template:Clone()
-	model:ScaleTo(scale)
-	ModelUtils.DisableDescendantsCollision(model, true)
-
-	local primaryPart = model.PrimaryPart or model:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not primaryPart then
-		model:Destroy()
-		return
-	end
-	model.PrimaryPart = primaryPart
-
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid:Destroy()
-	end
-
-	
-	-- while it's mid-spin.
-	ModelUtils.AlignModelCenter(model, spawnPosition)
-	model.PrimaryPart.Anchored = true
-	-- Stamped before parenting so they replicate with the model: the client
-	-- spins it from the start time, and joins mid-spin if the model streams in late.
-	primaryPart:SetAttribute("ShowcaseOwner", player.UserId)
-	primaryPart:SetAttribute("ShowcaseSpinStartTime", Workspace:GetServerTimeNow())
-	model.Parent = GetShowcaseFolder(plotFolder)
-	AddShowcaseHighlight(model)
-
-	task.delay(AnimalsConfig.SHOWCASE_SPIN_TIME, StartShowcaseFlight, model, primaryPart, player)
-end
-
--- Kicks off the hatch showcase for a freshly-hatched egg - called from
--- GrowingEggsService.ExplodeEgg's reward hook - `eggModel` is still parented
--- at that point (about to fade), so its EggName/EggScale attributes are read
--- directly off it; `explodeCenter` is ExplodeEgg's own `center` local
--- (the egg's bounding-box center, captured before it scattered). A mutated
--- egg's Mutation attribute passes straight to the animal it hatches.
-function AnimalsService.SpawnAnimalFromHatch(eggModel: Model, plotFolder: Instance, player: Player, explodeCenter: Vector3)
-	local eggName = eggModel:GetAttribute("EggName")
-	local eggScale = eggModel:GetAttribute("EggScale")
-	local animalName = eggName and AnimalsConfig.PetForEgg[eggName]
-	if not (animalName and eggScale) then
-		warn(`AnimalsService: no pet configured for egg "{tostring(eggName)}" - skipping animal spawn`)
-		return
-	end
-
-	local scale = ComputeAnimalScale(eggName, eggScale, animalName)
-	if not scale then
-		return
-	end
-
-	local mutation = MutationsConfig.Clean(eggModel:GetAttribute("Mutation"))
-	local spinPosition = explodeCenter + AnimalsConfig.SHOWCASE_SPIN_POSITION_OFFSET
-	-- Saved now, handed over as the showcase lands, so leaving mid-showcase
-	-- can't lose the animal.
-	InventoryService.GrantAnimalAfter(
-		player,
-		animalName,
-		scale,
-		AnimalsConfig.SHOWCASE_SPIN_TIME + AnimalsConfig.SHOWCASE_FLIGHT_TIME,
-		mutation
-	)
-	PlayHatchShowcase(plotFolder, player, animalName, scale, spinPosition, mutation)
-end
-
--- Equip-tool-and-click-in-base transfer: the animal-side twin of
--- GrowingEggsService.ValidatePlaceEgg. Moves the animal from
+-- Equip-tool-and-click-in-base transfer. Moves the animal from
 -- PlayerData.InventoryAnimals (+ its Tool) to PlayerData.BaseAnimals (+ a
 -- wandering NPC), reusing the same animalId across both so nothing new
 -- needs generating.
@@ -891,9 +648,9 @@ function AnimalsService.ValidatePlaceAnimal(player: Player, clickedPosition: Vec
 	local data: BaseAnimalData = {
 		AnimalName = removed.AnimalName,
 		Scale = removed.Scale,
+		Mutation = removed.Mutation,
 		Offset = { X = offset.X, Y = offset.Y, Z = offset.Z },
 		OffsetIsLocal = true,
-		Mutation = removed.Mutation,
 	}
 	baseAnimals[animalId] = data
 	SyncBaseAnimalCount(player)
@@ -932,12 +689,7 @@ function AnimalsService.RefreshMoneyPerSecond(player: Player)
 	if heldAnimalName then
 		heldTool:SetAttribute(
 			"MoneyPerSecond",
-			AnimalsService.GetAnimalMoneyPerSecond(
-				player,
-				heldAnimalName,
-				heldTool:GetAttribute("Scale"),
-				heldTool:GetAttribute("Mutation")
-			)
+			AnimalsService.GetAnimalMoneyPerSecond(player, heldAnimalName, heldTool:GetAttribute("Scale"), heldTool:GetAttribute("Mutation"))
 		)
 	end
 
@@ -950,10 +702,7 @@ function AnimalsService.RefreshMoneyPerSecond(player: Player)
 	for animalId, data in baseAnimals do
 		local model = FindBaseAnimalModel(plotFolder, animalId)
 		if model then
-			model:SetAttribute(
-				"MoneyPerSecond",
-				AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale, data.Mutation)
-			)
+			model:SetAttribute("MoneyPerSecond", AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale, data.Mutation))
 		end
 	end
 end
@@ -996,9 +745,9 @@ function AnimalsService.EquipAnimalFromInventory(player: Player, animalId: strin
 	local data: BaseAnimalData = {
 		AnimalName = removed.AnimalName,
 		Scale = removed.Scale,
+		Mutation = removed.Mutation,
 		Offset = { X = offset.X, Y = offset.Y, Z = offset.Z },
 		OffsetIsLocal = true,
-		Mutation = removed.Mutation,
 	}
 	baseAnimals[animalId] = data
 	SyncBaseAnimalCount(player)
@@ -1073,10 +822,9 @@ function AnimalsService.UnequipAllBaseAnimals(player: Player)
 	end
 end
 
--- "Equip Best" button: ranks InventoryAnimals by what each would earn
--- (GetAnimalMoneyPerSecond: species, size roll and mutation; highest first)
--- and equips down the list until the base's capacity for the player's current
--- BaseLevel is reached.
+-- "Equip Best" button: ranks InventoryAnimals by AnimalsConfig's
+-- MoneyPerSecond (highest first) and equips down the list until the base's
+-- capacity for the player's current BaseLevel is reached.
 function AnimalsService.EquipBestAnimals(player: Player)
 	AnimalsService.UnequipAllBaseAnimals(player)
 	local baseAnimals = DataManager.Get(player, "BaseAnimals")
@@ -1088,10 +836,8 @@ function AnimalsService.EquipBestAnimals(player: Player)
 
 	local candidates = {}
 	for animalId, data in inventoryAnimals do
-		table.insert(candidates, {
-			Id = animalId,
-			MoneyPerSecond = AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale, data.Mutation),
-		})
+		local petConfig = AnimalsConfig.Pets[data.AnimalName]
+		table.insert(candidates, { Id = animalId, MoneyPerSecond = petConfig and AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale, data.Mutation) or 0 })
 	end
 	if #candidates == 0 then
 		Notify.Send(player, "error", "You don't have any pets to equip!")

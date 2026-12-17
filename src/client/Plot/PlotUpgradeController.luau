@@ -5,7 +5,7 @@
 	is (re)assigned, clones UpgradeSign at this plot's UpgradeBaseSignCFrame
 	marker, purely client-side - this Instance only ever exists in the local
 	player's own Instance tree, never replicated or visible to anyone else
-	(same convention as TreadmillController's UpgradeTreadmillSign). Wires
+	(same convention as TrainingController's UpgradeTrainingSign). Wires
 	its button (the SurfaceGui lives on the sign's Anchor part) to fire the
 	base-upgrade remote, hangs the "you can afford this" "!" off that same
 	Anchor through AffordNoticeController, and refreshes the price/level

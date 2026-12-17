@@ -4,11 +4,11 @@
 	Drives Main.Frames.DailyRewards: fills each day card from
 	DailyRewardsConfig, colours its button from the server's streak state
 	(CLAIMED / CLAIM / LOCKED), runs the header countdown, and sends claims.
-	A claimed card is covered by its ClaimedOverlay (RewardClaimedOverlay).
 	Opened from the HUD's Daily icon (HUD.DailyRewards.Button), registered
 	with PopupController; its Notice badge shows while a reward is claimable.
 ]]
 
+--//Services
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 --//Configs
@@ -19,8 +19,8 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
 local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
-local UIRef = require(script.Parent.UIRef)
 local RewardClaimedOverlay = require(script.Parent.RewardClaimedOverlay)
+local UIRef = require(script.Parent.UIRef)
 
 
 local CLAIMED_COLOR = Color3.fromRGB(30, 130, 40)
@@ -40,8 +40,8 @@ local notice: GuiObject? = nil
 local playerData: Instance
 local cards: { [number]: Frame } = {}
 
--- The concrete egg / pet the server has already decided each area day will
--- pay, by day. Cash / Speed days never appear here: they stay scaled and are
+-- The concrete pet the server has already decided each area day will
+-- pay, by day. Cash / Power days never appear here: they stay scaled and are
 -- re-resolved from PlayerProgress on every refill.
 local rolledRewards: { [number]: DailyRewardsConfig.DailyReward } = {}
 -- Cards paint only once those rolls have landed, so one can never flash a
@@ -96,8 +96,8 @@ end
 
 local function applyStatus()
 	for day, card in cards do
-		RewardClaimedOverlay.Set(card, lastStatus ~= nil and day <= lastStatus.ClaimedCount)
 		local claim = card.Claim
+		RewardClaimedOverlay.Set(card, lastStatus ~= nil and day <= lastStatus.ClaimedCount)
 		if not lastStatus then
 			styleClaim(claim, "...", false, LOCKED_COLOR)
 		elseif day <= lastStatus.ClaimedCount then
@@ -130,7 +130,7 @@ local function refreshStatus()
 		local reward = DailyRewardsConfig.Rewards[entry.Day]
 		if reward and entry.Name then
 			rolledRewards[entry.Day] = {
-				Type = if reward.Type == "AreaPet" then "Pet" else "Egg",
+				Type = "Pet",
 				Name = entry.Name,
 			}
 		end
@@ -158,7 +158,7 @@ local function onClaimPressed(day: number, confettiController)
 	refreshStatus()
 end
 
--- Cash / Speed days show what they'd pay right now, so cards are refilled
+-- Cash / Power days show what they'd pay right now, so cards are refilled
 -- whenever the published PlayerProgress changes. The area days are fixed for
 -- the session by then - the server's roll wins over the config entry.
 local function fillCard(card: Frame, day: number, progress: PlayerProgress.Progress)
@@ -258,12 +258,7 @@ local function autoOpenIfReady(popupController)
 		-- Waits its turn behind a panel already up (e.g. OfflineEarnings on join)
 		-- rather than giving up the session's auto-open.
 		local function anotherPopupIsOpen()
-			for otherFrame in popupController.restingPositions do
-				if otherFrame.Visible then
-					return true
-				end
-			end
-			return false
+			return not popupController.IsFree()
 		end
 		while anotherPopupIsOpen() do
 			if frame.Visible then

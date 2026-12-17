@@ -9,6 +9,9 @@
 ]]
 
 return {
+	-- Finding the floor under the target: studs above its top the check starts,
+	-- and studs below its bottom it gives up.
+	GroundProbe = { Above = 0.5, Below = 60 },
 	Spacing = 3, -- studs between two arrows along the line
 	Speed = 4, -- studs per second the arrows flow toward the target
 	Height = 1.4, -- studs above the ground each arrow floats (about half its size, so the floor doesn't cut it)

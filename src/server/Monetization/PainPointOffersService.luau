@@ -3,23 +3,16 @@
 
 	Contextual offers for the right Shop pack at the moment a player hits a
 	wall, instead of waiting for them to open the Shop and find it.
-	  - OfferSpeed: a guard caught them -> the smallest SpeedPack that would
-	    have outrun that guard (its chase speed, scaled up by the carried egg's
-	    CarrySpeedConfig slowdown, turned into a Speed stat through
-	    WalkSpeedConfig), or the largest pack if none gets there.
 	  - OfferCash: a purchase failed with "Not Enough Money" -> the smallest
-	    MoneyPack that covers the shortfall, or the largest if none does.
+	    MoneyPack that covers the shortfall, or the largest if none does. It
+	    follows a failed purchase at a sign or shop, so it prompts the Robux
+	    dialog outright.
+	  - OfferPower: a throw just missed the next area (ThrowService) -> the
+	    smallest PowerPack that would reach it (ThrowConfig.AREA_POWER), or
+	    the largest if none does. It prompts outright too.
 
-	How each one reaches the player differs, because of where they are standing
-	when it fires. A Cash offer follows a failed purchase at a sign in their own
-	base, so it prompts the Robux dialog outright. A Speed offer follows a catch
-	mid-chase, where a dialog would cover the screen and eat their input, so the
-	server only tells the client to slide HUD.PurchaseSpeedPopup in; tapping it
-	fires Shop.RequestPackPurchase and PacksService takes it from there.
-
-	Either way the ids belong to packs PacksService already registered as
-	consumables, so the grant runs through its handlers - nothing to fulfil
-	here. Pack sizes come from PacksConfig.GetAmount against the player's
+	The ids belong to packs PacksService already registered as consumables, so
+	the grant runs through its handlers - nothing to fulfil here. Pack sizes come from PacksConfig.GetAmount against the player's
 	current progress, the same number PacksService will grant. Offers stay off
 	until the tutorial is done and the player has reached
 	PainPointOffersConfig.MIN_AREA, and are paced per kind plus globally so a
@@ -31,20 +24,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
-local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
+local AreasConfig = require(ReplicatedStorage.Shared.Configs.AreasConfig)
+local ThrowConfig = require(ReplicatedStorage.Shared.Configs.ThrowConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local PacksConfig = require(ReplicatedStorage.Shared.Configs.PacksConfig)
 local PainPointOffersConfig = require(ReplicatedStorage.Shared.Configs.PainPointOffersConfig)
-local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
-local WalkSpeedConfig = require(ReplicatedStorage.Shared.Configs.WalkSpeedConfig)
-local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
--- Injected in Start(): both of these reach TreadmillService, which requires this module.
+-- Injected in Start(): both of these reach services that require this module.
 local IndexService
 local RewardsService
 
-type OfferKind = "Speed" | "Cash"
+type OfferKind = "Cash" | "Power"
 
 local PainPointOffersService = {}
 
@@ -52,7 +43,7 @@ local PainPointOffersService = {}
 local lastOfferAt: { [Player]: { [string]: number } } = {}
 local lastAnyOfferAt: { [Player]: number } = {}
 
--- Index of the smallest pack in `section` ("Money" / "Speed") whose amount for
+-- Index of the smallest pack in `section` ("Money" / "Power") whose amount for
 -- this player passes covers(), or the largest pack when none does - a partial
 -- top-up still beats no offer. PacksConfig lists run smallest to largest.
 local function pickPack(player: Player, section: string, covers: (number) -> boolean): number
@@ -77,21 +68,21 @@ local function getProductId(productsKey: string, index: number): number?
 end
 
 -- Whether the player has got far enough to be offered anything at all: the
--- furthest area they've ever hatched an animal from (IndexService.GetBestArea)
+-- furthest area they've ever won an animal from (IndexService.GetBestArea)
 -- has to be at least PainPointOffersConfig.MIN_AREA. An unknown area key means
 -- the config names an area that doesn't exist - warn once and let offers run
 -- rather than silently switching them off for everyone.
 local warnedArea = false
 local function hasReachedMinArea(player: Player): boolean
-	local minIndex = table.find(EggsConfig.AreaOrder, PainPointOffersConfig.MIN_AREA)
+	local minIndex = AreasConfig.GetAreaIndex(PainPointOffersConfig.MIN_AREA)
 	if not minIndex then
 		if not warnedArea then
 			warnedArea = true
-			warn(`PainPointOffersService: MIN_AREA "{PainPointOffersConfig.MIN_AREA}" isn't an EggsConfig.AreaOrder key - gate ignored`)
+			warn(`PainPointOffersService: MIN_AREA "{PainPointOffersConfig.MIN_AREA}" isn't an AreasConfig.AreaOrder key - gate ignored`)
 		end
 		return true
 	end
-	return (table.find(EggsConfig.AreaOrder, IndexService.GetBestArea(player)) or 1) >= minIndex
+	return (AreasConfig.GetAreaIndex(IndexService.GetBestArea(player)) or 1) >= minIndex
 end
 
 -- Claims the player's next offer of this kind: false while the tutorial is
@@ -153,38 +144,25 @@ function PainPointOffersService.OfferCash(player: Player, cost: number)
 	MonetizationService.PromptPurchaseById(player, productId)
 end
 
--- A guard just caught the player. guardChaseSpeed is that guard's chase speed
--- (studs/s); carryModifier is the CarrySpeedConfig slowdown of the egg they
--- were holding (1 empty-handed). TreadmillService scales their WalkSpeed by
--- it, so the stat has to cover the slowdown too - otherwise a heavy-egg
--- carrier would look fast enough on paper and still get caught.
-function PainPointOffersService.OfferSpeed(player: Player, guardChaseSpeed: number, carryModifier: number, delay: number?)
-	local speed = DataManager.Get(player, "Speed")
-	if speed == nil then
+-- A throw fell just short of `area`.
+function PainPointOffersService.OfferPower(player: Player, area: string)
+	local power = DataManager.Get(player, "Power")
+	if power == nil then
 		return
 	end
-
-	local targetWalkSpeed = (guardChaseSpeed + PainPointOffersConfig.OUTRUN_MARGIN) / carryModifier
-	local needed = WalkSpeedConfig.ComputeSpeedForWalkSpeed(targetWalkSpeed) - speed
-	local index = pickPack(player, "Speed", function(amount)
+	local needed = ThrowConfig.AREA_POWER[area] - power
+	if needed <= 0 then
+		return
+	end
+	local index = pickPack(player, "Power", function(amount)
 		return amount >= needed
 	end)
 
-	-- Still gated on a real ProductId: a popup whose tap can't prompt anything
-	-- would just be a dead button.
-	if not getProductId("SpeedPack", index) or not tryClaim(player, "Speed") then
+	local productId = getProductId("PowerPack", index)
+	if not productId or not tryClaim(player, "Power") then
 		return
 	end
-
-	-- The amount the popup shows. PacksService works it out again at
-	-- fulfilment, so a slow decision is paid at the rate they have then.
-	local amount = PacksConfig.GetAmount("Speed", index, RewardsService.GetProgress(player))
-
-	task.delay(delay or 0, function()
-		if player.Parent == Players then
-			Net:RemoteEvent(RemoteConfig.Monetization.ShowSpeedOffer.Name):FireClient(player, index, amount)
-		end
-	end)
+	MonetizationService.PromptPurchaseById(player, productId)
 end
 
 function PainPointOffersService.Start(Services)

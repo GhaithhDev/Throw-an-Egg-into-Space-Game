@@ -2,17 +2,11 @@ return {
 	Notifications = {
 		Notify = { Name = "Notify", Type = "Event" },
 		Confetti = { Name = "Conffeti", Type = "Event"},
-		SecretEggSpawned = { Name = "SecretEggSpawned", Type = "Event" }, -- Server to all clients (eggName, areaName) - Secret or Eternal egg
-		ClaimShowcase = { Name = "ClaimShowcase", Type = "Event" }, -- Server to client (kind: ClaimShowcaseConfig.Kinds, value: amount or egg/animal name)
+		ClaimShowcase = { Name = "ClaimShowcase", Type = "Event" }, -- Server to client (kind: ClaimShowcaseConfig.Kinds, value: amount or animal name)
 	},
 
 	Monetization = {
 		ShowPurchaseLoading = { Name = "ShowPurchaseLoading", Type = "Event" },
-		-- Server to one client (packIndex, amount): a guard caught them, so show
-		-- the Speed pack offer as HUD.PurchaseSpeedPopup instead of a Robux
-		-- dialog mid-chase. Tapping it fires Shop.RequestPackPurchase like any
-		-- Shop tile, so nothing here fulfils a purchase.
-		ShowSpeedOffer = { Name = "ShowSpeedOffer", Type = "Event" },
 	},
 
 	GroupRewards = {
@@ -31,6 +25,7 @@ return {
 
 	UIEffects = {
 		FlashScreen = { Name = "FlashScreen", Type = "Event" }, -- Server to client (mode: "White" | "Green" | "Red", overrideFadeTime: number?)
+		CircleTransition = { Name = "CircleTransition", Type = "Event" }, -- Server to client (duration: number, hold: number)
 	},
 
 	Sounds = {
@@ -52,15 +47,6 @@ return {
 		SellSelected = { Name = "SellSelected", Type = "Function" }, -- (itemIds: {string}) -> boolean
 	},
 
-	Eggs = {
-		CarryEgg = { Name = "CarryEgg", Type = "Event" }, -- Client to server
-		DropEgg = { Name = "DropEgg", Type = "Event" }, -- Client to server
-		PlaceEgg = { Name = "PlaceEgg", Type = "Event" }, -- Client to server
-		HatchEgg = { Name = "HatchEgg", Type = "Event" }, -- Client to server (eggId)
-		RequestSkipEggGrowth = { Name = "RequestSkipEggGrowth", Type = "Event" }, -- Client to server (eggId) - prompts the GrowOneEgg dev product
-		RequestGrowAllEggs = { Name = "RequestGrowAllEggs", Type = "Event" }, -- Client to server - prompts the GrowAllEggs dev product
-	},
-
 	Animals = {
 		PlaceAnimal = { Name = "PlaceAnimal", Type = "Event" }, -- Client to server
 		EquipAnimal = { Name = "EquipAnimal", Type = "Event" }, -- Client to server (animalId)
@@ -70,7 +56,7 @@ return {
 	},
 
 	Fuse = {
-		-- Function ({ animalId }) -> { EggName, WeightKg, Roll }?, nil when the
+		-- Function ({ animalId }) -> { AnimalName, WeightKg, Roll }?, nil when the
 		-- server refused (and toasted why), so the panel can play the reveal.
 		FusePets = { Name = "FusePets", Type = "Function" },
 	},
@@ -87,9 +73,10 @@ return {
 		Dismount = { Name = "DismountAnimal", Type = "Event" }, -- Client to server
 	},
 
-	Treadmill = {
-		RequestUpgrade = { Name = "RequestTreadmillUpgrade", Type = "Event" }, -- Client to server
-		RequestX2Boost = { Name = "RequestTreadmillX2Boost", Type = "Event" }, -- Client to server; answered via PlayerData.TreadmillX2Active
+	Training = {
+		RequestUpgrade = { Name = "RequestTrainingUpgrade", Type = "Event" }, -- Client to server
+		RequestX2Boost = { Name = "RequestTrainingX2Boost", Type = "Event" }, -- Client to server; answered via PlayerData.TrainingX2Active
+		RequestLeave = { Name = "RequestTrainingLeave", Type = "Event" }, -- Client to server; the Leave button, answered via PlayerData.OnTraining
 	},
 
 	Base = {
@@ -139,19 +126,15 @@ return {
 	Shop = {
 		RequestGamePassPurchase = { Name = "RequestGamePassPurchase", Type = "Event" },
 		-- Function (not Event) so the client can await the answer before
-		-- marking Treadmill tiles owned - same reasoning as Inventory's
+		-- marking Training tiles owned - same reasoning as Inventory's
 		-- GetInventoryStatus.
 		GetShopStatus = { Name = "GetShopStatus", Type = "Function" },
-		RequestSpeedBoost = { Name = "RequestSpeedBoost", Type = "Event" },
+		RequestPowerBoost = { Name = "RequestPowerBoost", Type = "Event" },
 		RequestServerBoost = { Name = "RequestServerBoost", Type = "Event" },
-		-- Client to server (packType "Money"|"Speed", index) - one remote for
+		-- Client to server (packType "Money"|"Power", index) - one remote for
 		-- both pack sections, the way RequestGamePassPurchase is generic over
 		-- GamePasses categories.
 		RequestPackPurchase = { Name = "RequestPackPurchase", Type = "Event" },
-		-- Client to server (no args) - prompts the FreezeGuards dev product. An
-		-- Event, not a Function: the server answers with the purchase prompt or
-		-- a Notify toast, and the freeze itself is visible to everyone anyway.
-		RequestFreezeGuards = { Name = "RequestFreezeGuards", Type = "Event" },
 	},
 
 	Admin = {
@@ -165,13 +148,6 @@ return {
 		-- Inspect / Server Info: (command, args) -> { Title, Lines } or nil, error
 		GetInfo = { Name = "AdminGetInfo", Type = "Function" },
 		AdminAnnouncement = { Name = "AdminAnnouncement", Type = "Event" },
-	},
-
-	Bats = {
-		-- Function (not Event) so the index panel can await the outcome before
-		-- relabelling its button - same reasoning as Inventory.EquipItem.
-		-- (batId, "" for the default bat) -> boolean
-		EquipBat = { Name = "EquipBat", Type = "Function" },
 	},
 
 	AnimalIndex = {
@@ -224,15 +200,26 @@ return {
 
 	OfflineEarnings = {
 		-- Function () -> { Cash, Seconds, Boosted }?, nil when there's nothing to
-		-- claim. Boosted: a saved credit makes this claim pay x BOOST.MULTIPLIER.
+		-- claim. Boosted: a saved boost will already multiply this claim.
 		GetStatus = { Name = "GetOfflineEarningsStatus", Type = "Function" },
 		-- Function () -> boolean success, so the popup can wait for the payout
 		-- before closing.
 		Claim = { Name = "ClaimOfflineEarnings", Type = "Function" },
-		-- Client to server: buy the boosted claim (opens the dev product prompt).
+		-- Client to server (no args): buy the boosted claim (a Robux prompt).
 		Boost = { Name = "BoostOfflineEarnings", Type = "Event" },
-		-- Server to client: the boosted claim was paid, so the popup closes.
+		-- Server to client (no args): the boosted claim was paid, close the popup.
 		Boosted = { Name = "OfflineEarningsBoosted", Type = "Event" },
+	},
+
+	Throw = {
+		-- Function (section: number) -> ThrowConfig.Result?: throw the egg, the
+		-- timing bar stopped on that ThrowConfig.TIMING_SECTIONS index. The server
+		-- rolls everything (height, area, animal, size, mutation) and saves the
+		-- animal; nil when refused (outside the hub, training, mid-throw, full).
+		Request = { Name = "ThrowRequest", Type = "Function" },
+		-- Client to server (no args): the reveal was dismissed - hand over the
+		-- animal that was won.
+		Finish = { Name = "ThrowFinish", Type = "Event" },
 	},
 
 	Gifting = {

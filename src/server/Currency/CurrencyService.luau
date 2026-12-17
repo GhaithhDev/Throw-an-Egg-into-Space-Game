@@ -14,8 +14,8 @@
 	number, so it's replicated to clients via two plain-number Attributes
 	(CashMantissa/CashExponent) on the Player instance rather than through
 	DataManager.SyncToClient (which silently skips table values) - the same
-	Attribute + GetAttributeChangedSignal pattern ReplicatedTween/GrowingEggGuiController
-	already use for other continuously-changing values. SyncCash also writes the
+	Attribute + GetAttributeChangedSignal pattern ReplicatedTween already uses
+	for other continuously-changing values. SyncCash also writes the
 	formatted string into the leaderstats StringValue for the Roblox player list;
 	every cash mutation funnels through it, so no call site updates that itself.
 
@@ -143,10 +143,10 @@ end
 -- one progress-scaled rewards and packs are sized from (PlayerProgress, via
 -- RewardsService.GetProgress).
 --
--- Without this, a five-minute boost would silently double every daily reward,
--- playtime tier and pack offer for as long as it ran, and a player could time
--- their claims around it. It's the same call TreadmillService.GetBaseSpeedPerSecond
--- already makes for Speed. Dividing is exact here: the boost is a single scalar
+-- Without this, a five-minute boost or a lobby full of friends would silently
+-- inflate every daily reward, playtime tier and pack offer, and a player could time
+-- their claims around it. It's the same call TrainingService.GetBasePowerPerSecond
+-- already makes for Power. Dividing is exact here: each boost is a single scalar
 -- factor applied to every animal alike in GetAnimalMoneyPerSecond.
 function CurrencyService.GetBaseIncomePerSecond(player: Player): number
 	return CurrencyService.GetIncomePerSecond(player) / IncomeBoosts.GetMultiplier(player)

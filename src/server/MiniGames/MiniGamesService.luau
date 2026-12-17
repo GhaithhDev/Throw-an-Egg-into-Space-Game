@@ -1,17 +1,17 @@
 --[[
 	MiniGamesService
 
-	Pays out the mini games played from the treadmill (MiniGamesController /
+	Pays out the mini games played from the barbell (MiniGamesController /
 	FlappyBirdGame on the client). Flappy Bird is played entirely on the client,
 	so the server only sees a run start and a run finish with a pipe count:
 
 	  StartFlappyRun   - the run's first flap. Only accepted while the player is
-	                     locked on their treadmill (TreadmillService.IsLocked);
+	                     locked on their barbell (TrainingService.IsLocked);
 	                     stamps when it started.
 	  FinishFlappyRun  - the run ended with `pipes` passed. The count is capped at
 	                     what was possible in the time since the start (see
-	                     MiniGamesConfig.FlappyBird.FirstPipeTime), paid as Speed
-	                     sized from the treadmill rate, and saved as FlappyBest if
+	                     MiniGamesConfig.FlappyBird.FirstPipeTime), paid as Power
+	                     sized from the barbell rate, and saved as FlappyBest if
 	                     it beats it.
 ]]
 
@@ -32,7 +32,7 @@ local ClaimShowcase = require(ReplicatedStorage.Shared.Modules.ClaimShowcase)
 
 --//Services
 local DataManager = require(ServerScriptService.Server.Data.Manager)
-local TreadmillService = require(ServerScriptService.Server.Plot.TreadmillService)
+local TrainingService = require(ServerScriptService.Server.Plot.TrainingService)
 
 local Flappy = MiniGamesConfig.FlappyBird
 
@@ -50,18 +50,17 @@ local function maxPossiblePipes(elapsed: number): number
 end
 
 local function speedPerPipe(player: Player): number
-	local fromTreadmill = Flappy.SecondsOfSpeedPerPipe * TreadmillService.GetBaseSpeedPerSecond(player)
-	return math.max(Flappy.MinSpeedPerPipe, math.floor(fromTreadmill))
+	local fromTraining = Flappy.SecondsOfPowerPerPipe * TrainingService.GetBasePowerPerSecond(player)
+	return math.max(Flappy.MinSpeedPerPipe, math.floor(fromTraining))
 end
 
--- Same calls as RewardsService.Grant's Speed branch.
+-- Same calls as RewardsService.Grant's Power branch.
 local function grantSpeed(player: Player, amount: number)
 	if amount <= 0 then
 		return
 	end
-	DataManager.Add(player, "Speed", amount)
-	TreadmillService.ApplySpeed(player)
-	ClaimShowcase.Speed(player, amount)
+	DataManager.Add(player, "Power", amount)
+	ClaimShowcase.Power(player, amount)
 end
 
 local function saveBest(player: Player, pipes: number): number
@@ -74,7 +73,7 @@ local function saveBest(player: Player, pipes: number): number
 end
 
 local function onStartFlappyRun(player: Player)
-	if TreadmillService.IsLocked(player) then
+	if TrainingService.IsLocked(player) then
 		flappyRunStartedAt[player] = os.clock()
 	end
 end
@@ -82,8 +81,8 @@ end
 local function onFinishFlappyRun(player: Player, pipes: any)
 	local startedAt = flappyRunStartedAt[player]
 	flappyRunStartedAt[player] = nil
-	-- A run only pays while the player is still on the treadmill it started on.
-	if not startedAt or not TreadmillService.IsLocked(player) or typeof(pipes) ~= "number" or pipes ~= pipes then
+	-- A run only pays while the player is still on the barbell it started on.
+	if not startedAt or not TrainingService.IsLocked(player) or typeof(pipes) ~= "number" or pipes ~= pipes then
 		return nil
 	end
 

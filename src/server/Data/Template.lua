@@ -3,15 +3,17 @@ local BigNumber = require(game.ReplicatedStorage.Shared.Modules.BigNumber)
 local Template = {
 	Cash = BigNumber.New( 0),
 
-	InventoryEggs = {},
-	GrowingEggs = {},
 	InventoryAnimals = {},
 	BaseAnimals = {},
 
-	TreadmillLevel = 1,
+	TrainingLevel = 1,
 	BaseLevel = 1,
 
-	Speed = 1,
+	-- How high the player throws (ThrowConfig.GetHeight), trained by curling the
+	-- barbell (TrainingService). A new player's 0 still lands a GreenFields egg.
+	Power = 0,
+	-- The highest throw so far, in studs (ThrowService).
+	BestHeight = 0,
 	Rebirths = 0,
 
 	OwnedPasses = {},
@@ -21,14 +23,14 @@ local Template = {
 	EquippedTrail = "",
 	EquippedAura = "",
 
-	-- Same "" sentinel: BatsConfig.Resolve turns it into BatsConfig.DEFAULT_BAT,
-	-- so a player with nothing equipped is holding the Normal Bat.
-	EquippedBat = "",
-
 	DiscoveredAnimals = {},
-	ClaimedIndexRewards = {}, -- keyed by animal name, one Cash/Speed claim each
+	ClaimedIndexRewards = {}, -- keyed by animal name, one Cash/Power claim each
 
 	TutorialCompleted = false,
+	-- Tutorial shop steps already paid for, keyed by section name (a set, read
+	-- through DataManager.Owns). Tutorial progress itself lives in memory, so
+	-- without this a player could rejoin before finishing and be paid again.
+	TutorialCashGiven = {},
 
 	-- Most pipes passed in one Flappy Bird run (MiniGamesService).
 	FlappyBest = 0,
@@ -53,15 +55,12 @@ local Template = {
 	LastOnlineAt = 0,
 	PendingOfflineCash = 0,
 	PendingOfflineSeconds = 0,
-	-- Bought boosts with nothing to boost yet; each makes the next offline
-	-- claim pay x OfflineEarningsConfig.BOOST.MULTIPLIER.
+	-- Boosted claims paid for with nothing to boost; each boosts a later claim.
 	OfflineBoostCredits = 0,
 
 	-- { { Id, Reward } } won but not yet paid - paid as the spin strip lands,
 	-- or on the next join if the player left first.
 	FreeGiftPending = {},
-	-- Banked free uses of the FreezeGuards dev product (FreezeGuardsService).
-	FreeFreezeGuards = 0,
 }
 
 return Template

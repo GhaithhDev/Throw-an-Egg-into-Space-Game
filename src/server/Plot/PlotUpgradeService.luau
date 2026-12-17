@@ -4,7 +4,7 @@
 	Validates + applies RequestBaseUpgrade: ownership, level cap, Cash cost,
 	then increments PlayerData.BaseLevel and re-runs PlotAssignment's full
 	base setup (respawns the ServerAssets.Plots.PlotLevel<n> model, redoes
-	the player sign + pen door, restores base animals/growing eggs - the
+	the player sign + pen door, restores base animals - the
 	previous base model and everything cloned under it get destroyed by
 	PlotBaseSpawner.SpawnBase's own ClearAllChildren).
 

@@ -13,9 +13,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 --//Configs
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
-local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 
 --//Packages
+local MutationLabel = require(ReplicatedStorage.Shared.Packages.MutationLabel)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 
@@ -48,9 +48,7 @@ AnimalStatsGui.ROOT_NAME = ROOT_NAME
 -- the weld can't come out with a nil Part0 and let the billboard drift off.
 function AnimalStatsGui.Attach(model: Model, animalName: string, rateSource: Instance, anchorPart: BasePart?): Part
 	local newStatsGui = ReplicatedStorage.Shared.Assets.BillBoards.StatsGui:Clone()
-	-- A mutated copy (ServerAssets.Animals.<Mutation>) carries its mutation as an
-	-- attribute, so the title reads "Gold Chicken" in the base and in hand.
-	newStatsGui.Frame.AnimalName.Text = MutationsConfig.DisplayName(animalName, model:GetAttribute("Mutation"))
+	MutationLabel.Apply(newStatsGui.Frame.AnimalName, animalName, rateSource:GetAttribute("Mutation"))
 	local rarity = AnimalsConfig.GetRarity(animalName)
 	newStatsGui.Frame.Rarity.Text = rarity
 	ReplicatedStorage.Shared.Assets.Gradients[rarity]:Clone().Parent = newStatsGui.Frame.Rarity

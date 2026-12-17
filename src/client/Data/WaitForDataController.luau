@@ -11,7 +11,7 @@
 	existing, which is the wrong signal and silently broke the promise this module
 	makes: SyncToClient parents that folder before adding a single child, and the
 	folder replicates independently of the values in it, so the barrier released
-	while Speed and the rest were still in flight. Controllers then timed out
+	while Power and the rest were still in flight. Controllers then timed out
 	on values that arrived seconds later and disabled themselves for the session.
 
 	Bounded, unlike before: a DataStore session-lock retry can take tens of seconds

@@ -18,7 +18,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
-local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 
 local OffersConfig = {}
 
@@ -27,15 +26,16 @@ OffersConfig.DAILY_DEAL = {
 	-- Shifts which pool entry falls on which day (0 = the epoch's day 0 gets
 	-- the first entry).
 	DAY_OFFSET = 0,
-	-- The deal is one animal of this rarity or rarer (EggsConfig.RARITY_ORDER),
-	-- at SCALE (the size roll, EggsConfig.GLOBAL_SCALE_MIN..MAX; each step up
-	-- halves the odds, so 5 is a big one about 1 egg in 16 reaches). Every such animal is in the pool, so a new Cosmic, Secret or
+	-- The deal is one animal of this rarity or rarer (AnimalsConfig.RARITY_ORDER),
+	-- at SIZE_ROLL (the size roll a throw gives, AnimalsConfig.SCALE_ROLL_MIN..
+	-- MAX; each step up halves the odds, so 5 is a big one about 1 animal in 16
+	-- reaches). Every such animal is in the pool, so a new Cosmic, Secret or
 	-- Eternal animal joins the deals by itself.
 	-- Changing these, or adding, renaming or re-rarity-ing such an animal,
 	-- reshuffles which deal falls on which day (DealOn indexes the pool), so
 	-- ship it with every server updating at once.
 	MIN_RARITY = "Cosmic",
-	SCALE = 5,
+	SIZE_ROLL = 5,
 	-- Filled below: { Name = "Kraken", Animal = "Kraken", Rewards = { the Pet
 	-- reward } }, one a day in turn.
 	Pool = {} :: { { Name: string, Animal: string, Rewards: { any } } },
@@ -45,11 +45,11 @@ OffersConfig.DAILY_DEAL = {
 -- mixes the areas, so the days don't climb from weakest to strongest.
 do
 	local deal = OffersConfig.DAILY_DEAL
-	local minRank = EggsConfig.RarityRank(deal.MIN_RARITY)
+	local minRank = AnimalsConfig.RarityRank(deal.MIN_RARITY)
 	assert(minRank > 0, `OffersConfig: DAILY_DEAL.MIN_RARITY "{deal.MIN_RARITY}" isn't a rarity`)
 	local names = {}
 	for name in AnimalsConfig.Pets do
-		if EggsConfig.RarityRank(AnimalsConfig.GetRarity(name)) >= minRank then
+		if AnimalsConfig.RarityRank(AnimalsConfig.GetRarity(name)) >= minRank then
 			table.insert(names, name)
 		end
 	end
@@ -58,7 +58,7 @@ do
 		table.insert(deal.Pool, {
 			Name = name,
 			Animal = name,
-			Rewards = { { Type = "Pet", Name = name, Scale = deal.SCALE } },
+			Rewards = { { Type = "Pet", Name = name, Scale = AnimalsConfig.GetScaleForRoll(name, deal.SIZE_ROLL) } },
 		})
 	end
 	assert(#deal.Pool > 0, "OffersConfig: no animal is rare enough for the daily deal")

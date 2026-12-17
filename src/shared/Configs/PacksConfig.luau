@@ -3,19 +3,19 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
 
 export type PackEntry = {
-	-- Money: minutes of the buyer's pet income. Speed: minutes of their
-	-- treadmill Speed/s (PlayerProgress). Either way the pack keeps its value
+	-- Money: minutes of the buyer's pet income. Power: minutes of their
+	-- barbell Power/s (PlayerProgress). Either way the pack keeps its value
 	-- at every stage instead of going worthless after the mid-game.
 	Minutes: number,
-	-- Never paid less than this - a brand-new player's income and treadmill
+	-- Never paid less than this - a brand-new player's income and barbell
 	-- rate are tiny. The Money minimums are the packs' old fixed amounts.
 	Minimum: number,
 }
 
--- One-shot currency/stat packs sold in the Shop's Money and Speed sections.
+-- One-shot currency/stat packs sold in the Shop's Money and Power sections.
 -- Each list is positionally matched to its MonetizationConfig.DevProducts
 -- array (Money[1] <-> DevProducts.MoneyPack[1], etc.), the same convention
--- SpeedBoostConfig uses for DevProducts.SpeedBoost.
+-- PowerBoostConfig uses for DevProducts.PowerBoost.
 --
 -- GetAmount is the single source of truth for both halves of a pack:
 -- PacksService grants it server-side, ShopController writes it into the tile
@@ -30,7 +30,7 @@ local PacksConfig = {
 		{ Minutes = 100, Minimum = 1_000_000 },
 	} :: { PackEntry },
 
-	Speed = {
+	Power = {
 		{ Minutes = 10, Minimum = 2_000 },
 		{ Minutes = 30, Minimum = 5_000 },
 		{ Minutes = 60, Minimum = 10_000 },
@@ -39,7 +39,7 @@ local PacksConfig = {
 	} :: { PackEntry },
 }
 
--- What pack `index` of `section` ("Money" or "Speed") pays a player with this
+-- What pack `index` of `section` ("Money" or "Power") pays a player with this
 -- progress right now, or nil for an unknown pack.
 function PacksConfig.GetAmount(section: string, index: number, progress: PlayerProgress.Progress): number?
 	local entries = (PacksConfig :: any)[section]
@@ -47,7 +47,7 @@ function PacksConfig.GetAmount(section: string, index: number, progress: PlayerP
 	if not entry then
 		return nil
 	end
-	local perSecond = if section == "Money" then progress.IncomePerSecond else progress.SpeedPerSecond
+	local perSecond = if section == "Money" then progress.IncomePerSecond else progress.PowerPerSecond
 	return math.max(entry.Minimum, math.floor(perSecond * 60 * entry.Minutes))
 end
 

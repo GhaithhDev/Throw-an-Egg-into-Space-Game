@@ -97,6 +97,12 @@ function TemplateLoans.GetAll(kind: TemplateLoansConfig.Kind, names: { string })
 	return found
 end
 
+-- The copy if it's already here, nil without asking for it: for code that can't
+-- yield (a frame of the egg's flight).
+function TemplateLoans.Peek(kind: TemplateLoansConfig.Kind, name: string, mutation: any?): Model?
+	return FindLoaned(TemplateLoansConfig.Key(kind, name, MutationsConfig.Clean(mutation)))
+end
+
 -- Starts fetching without waiting, so a later Get finds the copy already here.
 function TemplateLoans.Prefetch(kind: TemplateLoansConfig.Kind, name: string, mutation: any?): ()
 	task.spawn(TemplateLoans.Get, kind, name, mutation)

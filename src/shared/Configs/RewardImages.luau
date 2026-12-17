@@ -10,7 +10,7 @@ local RewardImages = {}
 
 -- A timed Cash boost (MoneyBoost rewards).
 RewardImages.MONEY_BOOST = "rbxassetid://134920387119752"
--- A timed Speed boost (SpeedBoost rewards).
-RewardImages.SPEED_BOOST = "rbxassetid://118423533388439"
+-- A timed Power boost (PowerBoost rewards).
+RewardImages.POWER_BOOST = "rbxassetid://100974275509385"
 
 return RewardImages

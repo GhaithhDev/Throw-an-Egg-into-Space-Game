@@ -75,7 +75,7 @@ end
 -- touching its TimePosition (unlike a second Resume, which re-Plays it).
 -- Not recorded in animationMeta - a late joiner replays the track at the
 -- speed Play/Resume gave it, which is fine for the short-lived tweaks this
--- is for (the treadmill x2 boost).
+-- is for (the barbell x2 boost).
 function AnimationService.AdjustSpeed(character: Model, animationName: string, speed: number)
 	Net:RemoteEvent(RemoteConfig.Animations.AdjustAnimationSpeed.Name):FireAllClients(character, animationName, speed)
 end

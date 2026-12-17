@@ -44,7 +44,7 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local AdminBroadcastCommands = require(script.Parent.AdminCommands.AdminBroadcastCommands)
 local AdminInfoCommands = require(script.Parent.AdminCommands.AdminInfoCommands)
 local AdminPlayerCommands = require(script.Parent.AdminCommands.AdminPlayerCommands)
-local AdminSpeedBoost = require(script.Parent.AdminCommands.AdminSpeedBoost)
+local AdminPowerBoost = require(script.Parent.AdminCommands.AdminPowerBoost)
 local AdminSelfCommands = require(script.Parent.AdminCommands.AdminSelfCommands)
 
 local TOPIC = "AdminAction"
@@ -59,8 +59,8 @@ local pendingStore = DataStoreService:GetDataStore("AdminPendingCommands")
 -- Injected in Start() from the Services table.
 local DataManager
 
--- Kept here so TreadmillService's existing call site doesn't change.
-AdminService.GetXpMultiplier = AdminSpeedBoost.GetXpMultiplier
+-- Kept here so TrainingService's existing call site doesn't change.
+AdminService.GetXpMultiplier = AdminPowerBoost.GetXpMultiplier
 
 local function isAdmin(player: Player): boolean
 	if not AdminConfig.WHITELIST_ACTIVE then

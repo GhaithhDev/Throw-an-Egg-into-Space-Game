@@ -3,10 +3,12 @@
 	GroundUtils
 
 	Finds the floor under a point: one straight-down raycast that skips what
-	it's told to. The throw (ThrowWorld.GroundHit) and the tutorial's guide
-	line (GuideTrail, TutorialSpots) both stand things on the ground with it.
+	it's told to. The tutorial's guide line (GuideTrail, TutorialController)
+	stands on the ground with it. Ported from Throw Food; the area floors have
+	their own, AreaGround.
 ]]
 
+--//Services
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 

@@ -1,7 +1,7 @@
 --[[
 	ImagePreloadController
 
-	Keeps the pet, egg and bat card images loaded for the whole session, so a
+	Keeps the animal card images loaded for the whole session, so a
 	card shown for the first time doesn't sit blank while its image loads.
 
 	PreloadAsync on its own isn't enough: the engine drops any texture that
@@ -17,8 +17,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 --//Configs
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
-local BatsConfig = require(ReplicatedStorage.Shared.Configs.BatsConfig)
-local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 
 local ImagePreloadController = {}
 
@@ -33,18 +31,16 @@ local function PreloadImages()
 	holder.Parent = screenGui
 
 	local seen = {}
-	for _, entries in { AnimalsConfig.Pets, EggsConfig.Eggs, BatsConfig.Items } do
-		for _, entry in entries do
-			local image = entry.Image
-			if image and not seen[image] then
-				seen[image] = true
-				local imageLabel = Instance.new("ImageLabel")
-				imageLabel.BackgroundTransparency = 1
-				imageLabel.Size = UDim2.fromOffset(1, 1)
-				imageLabel.ImageTransparency = 0.99
-				imageLabel.Image = image
-				imageLabel.Parent = holder
-			end
+	for _, animal in AnimalsConfig.Pets do
+		local image = animal.Image
+		if image and image ~= "" and not seen[image] then
+			seen[image] = true
+			local imageLabel = Instance.new("ImageLabel")
+			imageLabel.BackgroundTransparency = 1
+			imageLabel.Size = UDim2.fromOffset(1, 1)
+			imageLabel.ImageTransparency = 0.99
+			imageLabel.Image = image
+			imageLabel.Parent = holder
 		end
 	end
 

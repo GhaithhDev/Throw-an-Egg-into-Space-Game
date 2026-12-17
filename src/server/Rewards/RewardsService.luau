@@ -3,7 +3,7 @@
 
 	Pays out the reward shape DailyRewardsService, PlaytimeRewardsService and
 	FreeGiftsService share (DailyRewardsConfig.DailyReward), including the progress-scaled kinds
-	(CashMinutes, SpeedMinutes, AreaEgg, AreaPet), and owns the numbers those
+	(CashMinutes, PowerMinutes, AreaPet), and owns the numbers those
 	kinds - and PacksConfig's Shop packs - are sized from (PlayerProgress).
 
 	GetProgress computes them fresh for every grant. The same numbers are also
@@ -18,8 +18,8 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 --//Configs
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
+local AreasConfig = require(ReplicatedStorage.Shared.Configs.AreasConfig)
 local DailyRewardsConfig = require(ReplicatedStorage.Shared.Configs.DailyRewardsConfig)
-local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 
 --//Modules
 local ClaimShowcase = require(ReplicatedStorage.Shared.Modules.ClaimShowcase)
@@ -28,12 +28,11 @@ local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
 --//Services
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local CurrencyService
-local FreezeGuardsService
 local IndexService
 local InventoryService
 local MoneyBoostService
-local SpeedBoostService
-local TreadmillService
+local PowerBoostService
+local TrainingService
 
 local PUSH_INTERVAL = 1 -- seconds between PlayerProgress pushes
 
@@ -53,7 +52,7 @@ local lastBestArea: { [Player]: string } = {}
 function RewardsService.GetProgress(player: Player): PlayerProgress.Progress
 	return {
 		IncomePerSecond = CurrencyService.GetBaseIncomePerSecond(player),
-		SpeedPerSecond = TreadmillService.GetBaseSpeedPerSecond(player),
+		PowerPerSecond = TrainingService.GetBasePowerPerSecond(player),
 		BestArea = IndexService.GetBestArea(player),
 	}
 end
@@ -61,30 +60,26 @@ end
 -- Whether a configured reward can be paid at all - a typo'd name or a missing
 -- amount is a config bug the claim should refuse rather than half-grant.
 function RewardsService.IsValid(reward: DailyRewardsConfig.DailyReward): boolean
-	if reward.Type == "Cash" or reward.Type == "Speed" then
+	if reward.Type == "Cash" or reward.Type == "Power" then
 		return type(reward.Amount) == "number" and reward.Amount > 0
-	elseif reward.Type == "CashMinutes" or reward.Type == "SpeedMinutes" then
+	elseif reward.Type == "CashMinutes" or reward.Type == "PowerMinutes" then
 		return type(reward.Minutes) == "number" and reward.Minutes > 0 and type(reward.Amount) == "number"
-	elseif reward.Type == "MoneyBoost" or reward.Type == "SpeedBoost" then
+	elseif reward.Type == "MoneyBoost" or reward.Type == "PowerBoost" then
 		return type(reward.DurationMinutes) == "number"
 			and reward.DurationMinutes > 0
 			and (reward.Multiplier == nil or (type(reward.Multiplier) == "number" and reward.Multiplier > 1))
-	elseif reward.Type == "FreezeGuards" then
-		return reward.Amount == nil or (type(reward.Amount) == "number" and reward.Amount >= 1 and reward.Amount % 1 == 0)
-	elseif reward.Type == "Egg" then
-		return reward.Name ~= nil and EggsConfig.Eggs[reward.Name] ~= nil
 	elseif reward.Type == "Pet" then
 		return reward.Name ~= nil and AnimalsConfig.Pets[reward.Name] ~= nil
-	elseif reward.Type == "AreaEgg" or reward.Type == "AreaPet" then
+	elseif reward.Type == "AreaPet" then
 		return reward.RareOdds == nil or (type(reward.RareOdds) == "number" and reward.RareOdds > 0)
 	end
 	return false
 end
 
--- The concrete reward an AreaEgg / AreaPet pays if it were claimed right now,
--- so the card can show that exact egg / pet instead of a generic area name.
+-- The concrete reward an AreaPet pays if it were claimed right now, so the
+-- card can show that exact animal instead of a generic area name.
 -- Every other kind comes back from Resolve unchanged - CashMinutes and
--- SpeedMinutes deliberately stay scaled, since their cards track income live.
+-- PowerMinutes deliberately stay scaled, since their cards track income live.
 --
 -- The scale is deliberately not rolled here: a card only shows a name and an
 -- image, so Grant still rolls it fresh at claim time.
@@ -93,49 +88,34 @@ function RewardsService.RollReward(
 	progress: PlayerProgress.Progress
 ): DailyRewardsConfig.DailyReward
 	local resolved = DailyRewardsConfig.Resolve(reward, progress)
-	if resolved.Type ~= "AreaEgg" and resolved.Type ~= "AreaPet" then
+	if resolved.Type ~= "AreaPet" then
 		return resolved
 	end
-
-	local eggName = EggsConfig.GetRandomEgg(resolved.Area, nil, resolved.RareOdds)
-	if resolved.Type == "AreaEgg" then
-		return { Type = "Egg", Name = eggName }
-	end
-	return { Type = "Pet", Name = AnimalsConfig.PetForEgg[eggName] }
+	return { Type = "Pet", Name = AreasConfig.RollRewardAnimal(resolved.Area, resolved.RareOdds) }
 end
 
 -- Pays the reward as it resolves for this player right now and returns the
--- label of what they actually got (the rolled egg or pet by name), for the
+-- label of what they actually got (the rolled pet by name), for the
 -- claim toast.
 function RewardsService.Grant(player: Player, reward: DailyRewardsConfig.DailyReward): string
 	local resolved = DailyRewardsConfig.Resolve(reward, RewardsService.GetProgress(player))
 
 	if resolved.Type == "Cash" then
 		CurrencyService.Add(player, resolved.Amount)
-	elseif resolved.Type == "Speed" then
-		DataManager.Add(player, "Speed", resolved.Amount)
-		TreadmillService.ApplySpeed(player)
-		ClaimShowcase.Speed(player, resolved.Amount)
+	elseif resolved.Type == "Power" then
+		DataManager.Add(player, "Power", resolved.Amount)
+		ClaimShowcase.Power(player, resolved.Amount)
 	elseif resolved.Type == "MoneyBoost" then
 		MoneyBoostService.Grant(player, resolved.DurationMinutes, resolved.Multiplier)
-	elseif resolved.Type == "SpeedBoost" then
-		SpeedBoostService.Grant(player, resolved.DurationMinutes, resolved.Multiplier)
-	elseif resolved.Type == "FreezeGuards" then
-		FreezeGuardsService.GrantFreeUses(player, resolved.Amount or 1)
-	elseif resolved.Type == "Egg" then
-		InventoryService.GrantEgg(player, resolved.Name, resolved.Scale or EggsConfig.RollGlobalScalePercent())
+	elseif resolved.Type == "PowerBoost" then
+		PowerBoostService.Grant(player, resolved.DurationMinutes, resolved.Multiplier)
 	elseif resolved.Type == "Pet" then
-		InventoryService.GrantAnimal(player, resolved.Name, resolved.Scale or EggsConfig.RollGlobalScalePercent())
-	elseif resolved.Type == "AreaEgg" or resolved.Type == "AreaPet" then
-		local eggName, scale = EggsConfig.GetRandomEgg(resolved.Area, nil, resolved.RareOdds)
-		if resolved.Type == "AreaEgg" then
-			InventoryService.GrantEgg(player, eggName, scale)
-			resolved = { Type = "Egg", Name = eggName }
-		else
-			local animalName = AnimalsConfig.PetForEgg[eggName]
-			InventoryService.GrantAnimal(player, animalName, scale)
-			resolved = { Type = "Pet", Name = animalName }
-		end
+		local scale = resolved.Scale or AnimalsConfig.GetScaleForRoll(resolved.Name, AnimalsConfig.RollScale())
+		InventoryService.GrantAnimal(player, resolved.Name, scale)
+	elseif resolved.Type == "AreaPet" then
+		local animalName = AreasConfig.RollRewardAnimal(resolved.Area, resolved.RareOdds)
+		InventoryService.GrantAnimal(player, animalName, AnimalsConfig.GetScaleForRoll(animalName, AnimalsConfig.RollScale()))
+		resolved = { Type = "Pet", Name = animalName }
 	end
 
 	local _, label = DailyRewardsConfig.GetDisplay(resolved)
@@ -166,12 +146,11 @@ end
 
 function RewardsService.Start(Services)
 	CurrencyService = Services.CurrencyService
-	FreezeGuardsService = Services.FreezeGuardsService
 	IndexService = Services.IndexService
 	InventoryService = Services.InventoryService
 	MoneyBoostService = Services.MoneyBoostService
-	SpeedBoostService = Services.SpeedBoostService
-	TreadmillService = Services.TreadmillService
+	PowerBoostService = Services.PowerBoostService
+	TrainingService = Services.TrainingService
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastBestArea[player] = nil

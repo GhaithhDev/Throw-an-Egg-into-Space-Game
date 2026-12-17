@@ -1,7 +1,7 @@
 --[[
 	GiftingService
 
-	Authority for player-to-player gifting. The sender holds an egg or pet and
+	Authority for player-to-player gifting. The sender holds a pet and
 	triggers the Gift prompt on someone (GiftPromptController), confirms it
 	(GiftController), and the target gets ACCEPT_WINDOW seconds to accept or
 	decline before the offer lapses.
@@ -10,7 +10,7 @@
 	sender's equipped Tool as the server sees it, so a forged payload can't
 	offer an item the sender isn't actually holding.
 
-	Placed eggs and animals are out of scope for the same reason they are in
+	Placed animals are out of scope for the same reason they are in
 	SellService: they live on the plot, not in the backpack, so
 	EquipService.GetEquippedTool can't reach them.
 ]]
@@ -76,9 +76,8 @@ local function GetActiveGift(player: Player): (GiftRequest?, boolean, number?)
 	return nil, false, nil
 end
 
--- Both Tool builders stamp exactly one inventory id: AnimalId in
--- InventoryService.CreateAnimalTool, EggId in SpawnsEggsService.CreateEggTool.
--- A bat has neither, so it can't be gifted.
+-- InventoryService.CreateAnimalTool stamps the inventory id as AnimalId; a
+-- Tool without one can't be gifted.
 local function ResolveHeldItem(player: Player): (string?, string?, string?)
 	local tool = EquipService.GetEquippedTool(player)
 	if not tool then
@@ -90,22 +89,16 @@ local function ResolveHeldItem(player: Player): (string?, string?, string?)
 		return animalId, InventoryConfig.Categories.Pets, tool.Name
 	end
 
-	local eggId = tool:GetAttribute("EggId")
-	if typeof(eggId) == "string" then
-		return eggId, InventoryConfig.Categories.Eggs, tool.Name
-	end
-
 	return nil, nil, nil
 end
 
 local function OwnsItem(player: Player, itemId: string, category: string): boolean
-	local key = if category == InventoryConfig.Categories.Eggs then "InventoryEggs" else "InventoryAnimals"
-	local inventory = DataManager.Get(player, key)
+	local inventory = category == InventoryConfig.Categories.Pets and DataManager.Get(player, "InventoryAnimals")
 
 	return inventory ~= nil and inventory[itemId] ~= nil
 end
 
--- GrantEggWithId and GrantAnimalWithId both bail silently without a Backpack or
+-- GrantAnimalWithId bails silently without a Backpack or
 -- a loaded profile. On the accept path the item has already left the sender by
 -- then, so it would simply cease to exist - hence this runs before the offer
 -- goes out and again right before the transfer.
@@ -247,18 +240,19 @@ local function OnAcceptGiftRequest(player: Player)
 		return
 	end
 
-	local isEgg = gift.Category == InventoryConfig.Categories.Eggs
-
-	-- RemoveEgg/RemoveAnimal drop the profile entry, destroy the sender's Tool
-	-- in both the Backpack and the character, and hand back what they took. A
-	-- nil return means the sender parted with it while the offer was open
-	-- (sold, placed) - there's nothing to credit.
-	local removed
-	if isEgg then
-		removed = InventoryService.RemoveEgg(sender, gift.ItemId)
-	else
-		removed = InventoryService.RemoveAnimal(sender, gift.ItemId)
+	-- The same cap a throw is refused at (InventoryConfig.MAX_ANIMALS), checked
+	-- before the sender's animal is taken.
+	if InventoryService.IsFull(player) then
+		Notify.Send(player, "error", "Your inventory is full! Sell or place animals first.")
+		Notify.Send(sender, "error", `{player.DisplayName}'s inventory is full!`)
+		return
 	end
+
+	-- RemoveAnimal drops the profile entry, destroys the sender's Tool in both
+	-- the Backpack and the character, and hands back what it took. A nil
+	-- return means the sender parted with it while the offer was open (sold,
+	-- placed) - there's nothing to credit.
+	local removed = InventoryService.RemoveAnimal(sender, gift.ItemId)
 
 	if not removed then
 		Notify.Send(player, "error", `{sender.DisplayName} doesn't have that anymore!`)
@@ -269,17 +263,13 @@ local function OnAcceptGiftRequest(player: Player)
 	-- The id carries across, the way it does over AnimalsService's
 	-- BaseAnimals -> InventoryAnimals round trip: nothing outside the two
 	-- profile tables references an inventory id, so it stays unique.
-	if isEgg then
-		InventoryService.GrantEggWithId(player, gift.ItemId, removed.EggName, removed.EggScale, removed.Mutation)
-	else
-		-- GrantAnimalWithId leaves the index alone (only GrantAnimal marks it),
-		-- but a gifted pet should still count as discovered for the receiver.
-		IndexService.MarkDiscovered(player, removed.AnimalName)
-		-- GrantAnimalWithId doesn't showcase (it's also the base -> backpack
-		-- move), but a received gift is a claim. Eggs showcase by themselves.
-		if InventoryService.GrantAnimalWithId(player, gift.ItemId, removed.AnimalName, removed.Scale, removed.Mutation) then
-			ClaimShowcase.Animal(player, removed.AnimalName, removed.Mutation)
-		end
+	-- GrantAnimalWithId leaves the index alone (only GrantAnimal marks it),
+	-- but a gifted pet should still count as discovered for the receiver.
+	IndexService.MarkDiscovered(player, removed.AnimalName)
+	-- GrantAnimalWithId doesn't showcase (it's also the base -> backpack
+	-- move), but a received gift is a claim.
+	if InventoryService.GrantAnimalWithId(player, gift.ItemId, removed.AnimalName, removed.Scale, removed.Mutation) then
+		ClaimShowcase.Animal(player, removed.AnimalName, removed.Mutation)
 	end
 
 	Notify.Send(sender, "success", `Gift sent to {player.DisplayName}!`)

@@ -10,7 +10,8 @@
 -- entry still at 0.
 return {
 	GamePasses = {
-		SpeedPass = {
+		-- Was the Speed pass tiers - rename them "Power" on the Creator Dashboard.
+		PowerPass = {
 			Tier2 = 3712827501,
 			Tier4 = 3712827520,
 			Tier8 = 3712827542,
@@ -21,7 +22,8 @@ return {
 		-- Keys must stay in sync with BoostPassesConfig.
 		Boosts = {
 			Money2x = 3711171394,
-			HatchSpeed2x = 3711171430,
+			-- Was the 2x Hatch Speed pass - rename it "2x Power" on the Creator Dashboard.
+			Power2x = 3711171430,
 		},
 		
 		Trails = {
@@ -41,7 +43,7 @@ return {
 	},
 
 	DevProducts = {
-		-- The offline earnings popup's x5 boosted claim (OfflineEarningsService).
+		-- The offline earnings popup's x5 claim (OfflineEarningsConfig.BOOST).
 		OfflineEarningsBoost = 3740805149,
 
 		ServerBoost = {
@@ -52,7 +54,8 @@ return {
 			3712826998, --10x
 		},
 
-		SpeedBoost = {
+		-- Were the Speed boosts - rename them "Power Boost" on the Creator Dashboard.
+		PowerBoost = {
 			3712826652, -- 10 minutes
 			3712826674, -- 30 minutes
 			3712826690, -- 60 minutes
@@ -66,14 +69,8 @@ return {
 			3712826445,
 		},
 
-		SpeedPack = { 3711171220, 3711171252, 3711171274, 3711171298, 3711171324 },
-
-		GrowAllEggs = 3710092607,
-		GrowOneEgg = 3710092651,
-
-		-- Freezes every egg guard server-wide for EggGuardsConfig.FREEZE_DURATION
-		-- (FreezeGuardsService). PLACEHOLDER - create in the Creator Dashboard.
-		FreezeGuards = 3715332837,
+		-- Were the Speed packs - rename them "Power Pack" on the Creator Dashboard.
+		PowerPack = { 3711171220, 3711171252, 3711171274, 3711171298, 3711171324 },
 
 		-- The Robux daily deal (OffersConfig, DailyDealService). Created through
 		-- Open Cloud on 2026-11-27, thumbnails from tools/product_thumbnails.py.
@@ -82,20 +79,20 @@ return {
 		-- Gifting a shop item to another player (ShopGiftService), one product
 		-- per ShopGiftConfig.Items gift id. Created through Open Cloud on
 		-- 2026-11-27. A gift id left at 0 is free in Studio and hides its Gift
-		-- button live.
+		-- button live. The Power ones were the Speed gifts - rename them too.
 		Gifts = {
 			Money2x = 3736968878,
-			HatchSpeed2x = 3736968900,
+			Power2x = 3736968900,
 			MoneyPack1 = 3736968922,
 			MoneyPack2 = 3736968944,
 			MoneyPack3 = 3736968968,
 			MoneyPack4 = 3736968989,
 			MoneyPack5 = 3736969013,
-			SpeedPack1 = 3736969031,
-			SpeedPack2 = 3736969046,
-			SpeedPack3 = 3736969065,
-			SpeedPack4 = 3736969092,
-			SpeedPack5 = 3736969114,
+			PowerPack1 = 3736969031,
+			PowerPack2 = 3736969046,
+			PowerPack3 = 3736969065,
+			PowerPack4 = 3736969092,
+			PowerPack5 = 3736969114,
 		},
 	},
 

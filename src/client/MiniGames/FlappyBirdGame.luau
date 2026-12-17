@@ -14,7 +14,7 @@
 	Closing the panel mid-run still finishes the run, so the pipes already
 	passed are paid. Controls and the jump block are FlappyBirdInput's. While
 	it's open everything that would draw over the game is hidden: tutorial
-	arrows and banner, and the treadmill's "+X Speed" popups and "+X" bursts.
+	arrows and banner, and the barbell's "+X Power" popups and "+X" bursts.
 ]]
 
 --//Services
@@ -35,8 +35,8 @@ local FlappyBirdInput = require(script.Parent.FlappyBirdInput)
 local FlappyBirdPipes = require(script.Parent.FlappyBirdPipes)
 local ObjectiveIndicatorController = require(script.Parent.Parent.UI.ObjectiveIndicatorController)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
-local SpeedCollect = require(script.Parent.Parent.UIEffects.SpeedCollect)
-local SpeedIncreaseOverHeadController = require(script.Parent.Parent.UI.SpeedIncreaseOverHeadController)
+local PowerCollect = require(script.Parent.Parent.UIEffects.PowerCollect)
+local PowerIncreaseOverHeadController = require(script.Parent.Parent.UI.PowerIncreaseOverHeadController)
 local TutorialBanner = require(script.Parent.Parent.UI.Tutorial.TutorialBanner)
 local UIRef = require(script.Parent.Parent.UI.UIRef)
 
@@ -105,7 +105,7 @@ local function showGameOver(result)
 	local card = ui.GameOver :: any
 	card.ScoreLabel.Text = `Score: {score}`
 	card.BestLabel.Text = `Best: {if result then result.Best else score}`
-	card.RewardLabel.Text = `+{NumberFormat.Format(if result then result.Reward else 0)} Speed`
+	card.RewardLabel.Text = `+{NumberFormat.Format(if result then result.Reward else 0)} Power`
 end
 
 local function endRun()
@@ -212,8 +212,8 @@ end
 
 local function setOverlaysHidden(value: boolean)
 	ObjectiveIndicatorController.SetHidden(value)
-	SpeedIncreaseOverHeadController.SetHidden(value)
-	SpeedCollect.SetHidden(value)
+	PowerIncreaseOverHeadController.SetHidden(value)
+	PowerCollect.SetHidden(value)
 	TutorialBanner.SetHidden(value)
 end
 

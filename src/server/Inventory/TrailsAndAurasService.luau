@@ -9,8 +9,8 @@
 	equips it on the spot, through the same pass-granted hook that refreshes
 	the "!"; the Equip button then toggles it off/on as before.
 
-	Each equipped item also multiplies Speed gained on the treadmill; see
-	GetSpeedMultiplier, consumed by TreadmillService.TickSpeedGain.
+	Each equipped item also multiplies Power gained on the barbell; see
+	GetPowerMultiplier, consumed by TrainingService.TickPowerGain.
 
 	Also registers the cheapest unowned trail and aura with
 	AffordabilityService (keys "Trail"/"Aura"), which fires the "You can now
@@ -243,11 +243,11 @@ local function applyEquippedVisuals(player: Player)
 	end
 end
 
--- Combined Speed-gain multiplier from the equipped trail and aura. The two
--- stack multiplicatively, matching how TreadmillService.TickSpeedGain already
--- composes the speed pass and server boost. Both config helpers return 1 for
+-- Combined Power-gain multiplier from the equipped trail and aura. The two
+-- stack multiplicatively, matching how TrainingService.TickPowerGain already
+-- composes the Power pass and server boost. Both config helpers return 1 for
 -- "" (nothing equipped) or an unknown id, so this is 1 by default.
-function TrailsAndAurasService.GetSpeedMultiplier(player: Player): number
+function TrailsAndAurasService.GetPowerMultiplier(player: Player): number
 	local equippedTrail = DataManager.Get(player, "EquippedTrail") or ""
 	local equippedAura = DataManager.Get(player, "EquippedAura") or ""
 	return TrailsConfig.GetMultiplierForEquipped(equippedTrail) * AurasConfig.GetMultiplierForEquipped(equippedAura)

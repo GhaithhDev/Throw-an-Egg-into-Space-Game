@@ -54,7 +54,7 @@ function NumberFormat.Format(value: number): string
 end
 
 -- Every digit, grouped in threes ("1,555,245,555") - the style the Shop's pack
--- tiles and the Speed offer popup are authored in, where the whole point is how
+-- tiles and the Power offer popup are authored in, where the whole point is how
 -- big the number looks. Format's "1.5B" is the one to use anywhere space is
 -- tight instead.
 function NumberFormat.WithCommas(value: number): string

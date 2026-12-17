@@ -219,7 +219,7 @@ local function fill(offer)
 end
 
 local function tryOffer()
-	if shown or not frame or not popupController then
+	if shown or not frame or not popupController or popupController.IsBlocked() then
 		return
 	end
 	-- Don't burn the session's one shot on a popup nobody would see, and don't

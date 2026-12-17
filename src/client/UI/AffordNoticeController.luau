@@ -7,7 +7,7 @@
 	(published by the server's AffordabilityService) is set, and popped in
 	again whenever one of them changes to a new target.
 
-	Attach(anchor, keys, side, title?) is the reusable piece - TreadmillController
+	Attach(anchor, keys, side, title?) is the reusable piece - TrainingController
 	and PlotUpgradeController call it on their client-cloned plot signs, Start()
 	calls it on the Hub's Aura & Trail Shop sign, stacked above that shop's
 	title billboard (Workspace.Map.Hub["Aura & Trail Shop"]["Aura & Trail Shop"]

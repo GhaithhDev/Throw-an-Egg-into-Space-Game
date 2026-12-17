@@ -31,8 +31,8 @@ local UserInputService = game:GetService("UserInputService")
 --//Configs
 local AdminConfig = require(ReplicatedStorage.Shared.Configs.AdminConfig)
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
+local AreasConfig = require(ReplicatedStorage.Shared.Configs.AreasConfig)
 local AurasConfig = require(ReplicatedStorage.Shared.Configs.AurasConfig)
-local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local EventsConfig = require(ReplicatedStorage.Shared.Configs.Events.EventsConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
@@ -59,7 +59,7 @@ local INACTIVE_TAB_COLOR = Color3.fromRGB(74, 74, 78)
 local DISABLED_TRANSPARENCY = 0.6
 
 -- Irreversible or all-server actions take two presses.
-local CONFIRM_COMMANDS = { SetCash = true, InstantNight = true, GrowAllEggs = true, ClearInventory = true, ResetData = true, Ban = true, Shutdown = true }
+local CONFIRM_COMMANDS = { SetCash = true, ClearInventory = true, ResetData = true, Ban = true, Shutdown = true }
 local CONFIRM_WINDOW = 3
 
 -- Rows whose server handler doesn't exist yet stay inert instead of firing a
@@ -83,8 +83,8 @@ local function sortedByTitle(list)
 	return list
 end
 
--- Each entry, then a copy of it per mutation ("Gold Chicken Egg"), so Grant
--- Egg / Grant Animal can give a mutated one. Searching "Rainbow" narrows the
+-- Each entry, then a copy of it per mutation ("Gold Chicken"), so Grant
+-- Animal can give a mutated one. Searching "Rainbow" narrows the
 -- list to those.
 local function withMutations(list: { { Id: string, Title: string, Hint: string } })
 	local all = table.clone(list)
@@ -103,13 +103,6 @@ end
 -- Every picker list is a shared config the client can read directly, so
 -- choosing an item needs no remote at all.
 local PICKER_SOURCES: { [string]: () -> { { Id: string, Title: string, Hint: string } } } = {
-	Eggs = function()
-		local list = {}
-		for name, egg in EggsConfig.Eggs do
-			table.insert(list, { Id = name, Title = name, Hint = egg.Rarity or "" })
-		end
-		return withMutations(list)
-	end,
 	Animals = function()
 		local list = {}
 		for name, pet in AnimalsConfig.Pets do
@@ -132,14 +125,14 @@ local PICKER_SOURCES: { [string]: () -> { { Id: string, Title: string, Hint: str
 	Trails = function()
 		local list = {}
 		for id, item in TrailsConfig.Items do
-			table.insert(list, { Id = id, Title = item.Name, Hint = `x{item.Multiplier} Speed` })
+			table.insert(list, { Id = id, Title = item.Name, Hint = `x{item.Multiplier} Power` })
 		end
 		return sortedByTitle(list)
 	end,
 	Auras = function()
 		local list = {}
 		for id, item in AurasConfig.Items do
-			table.insert(list, { Id = id, Title = item.Name, Hint = `x{item.Multiplier} Speed` })
+			table.insert(list, { Id = id, Title = item.Name, Hint = `x{item.Multiplier} Power` })
 		end
 		return sortedByTitle(list)
 	end,
@@ -156,7 +149,7 @@ local PICKER_SOURCES: { [string]: () -> { { Id: string, Title: string, Hint: str
 		local list = {
 			{ Id = "Base", Title = "Your Base", Hint = "home" },
 		}
-		for index, area in EggsConfig.AreaOrder do
+		for index, area in AreasConfig.AreaOrder do
 			table.insert(list, { Id = area, Title = area, Hint = `area {index}` })
 		end
 		return list

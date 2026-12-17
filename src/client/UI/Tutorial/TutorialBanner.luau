@@ -53,8 +53,7 @@ function TutorialBanner.ShowStep(sectionName: string, index: number, total: numb
 	GuiScaleUtils.Pop(banner, TutorialConfig.BannerPopFrom, TutorialConfig.BannerPopTime)
 end
 
--- Replaces the instruction without re-popping the banner (the WaitEgg
--- countdown, the "close the shop" line).
+-- Replaces the instruction without re-popping the banner.
 function TutorialBanner.SetTitle(text: string)
 	if title then
 		title.Text = text

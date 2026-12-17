@@ -5,8 +5,8 @@
 	CFrame for PlayerTeleportService.TeleportToCFrame:
 
 	  Base     the admin's own base (TeleportToBase does the work)
-	  <area>   any area in EggsConfig.AreaOrder: the middle of its egg floor
-	           (Workspace.Functional.SpawnEggFloors.<area>), stood on whatever
+	  <area>   any area in AreasConfig.AreaOrder: the middle of its floor
+	           (Workspace.Functional.AreaFloors.<area>), stood on whatever
 	           ground a ray straight down finds there.
 
 	The client's picker lists the same ids (AdminController's Destinations).
@@ -19,7 +19,7 @@ local Workspace = game:GetService("Workspace")
 
 --//Configs
 local AdminConfig = require(ReplicatedStorage.Shared.Configs.AdminConfig)
-local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
+local AreasConfig = require(ReplicatedStorage.Shared.Configs.AreasConfig)
 
 local AdminTeleportSpots = {}
 
@@ -27,7 +27,7 @@ AdminTeleportSpots.BASE = "Base"
 
 local function GetFloor(area: string): BasePart?
 	local functional = Workspace:FindFirstChild("Functional")
-	local floors = functional and functional:FindFirstChild("SpawnEggFloors")
+	local floors = functional and functional:FindFirstChild(AreasConfig.FLOORS_NAME)
 	local floor = floors and floors:FindFirstChild(area)
 	return if floor and floor:IsA("BasePart") then floor else nil
 end
@@ -64,7 +64,7 @@ local function AreaCFrame(area: string): CFrame?
 end
 
 function AdminTeleportSpots.IsValid(id: unknown): boolean
-	return id == AdminTeleportSpots.BASE or (typeof(id) == "string" and table.find(EggsConfig.AreaOrder, id) ~= nil)
+	return id == AdminTeleportSpots.BASE or (typeof(id) == "string" and table.find(AreasConfig.AreaOrder, id) ~= nil)
 end
 
 -- The landing CFrame for an area, or nil if the map is missing its floor.

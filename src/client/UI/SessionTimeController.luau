@@ -2,12 +2,11 @@
 	SessionTimeController
 
 	Drives HUD.SessionTime (and its Amount text layered on top): counts down
-	to whichever comes first of the next playtime reward unlocking, the next
-	natural event spawning, or the next Eternal egg spawning. The event and
-	Eternal times are published by the server as attributes
-	(ReplicatedStorage.ActiveEvents.NextNaturalEventAt,
-	ReplicatedStorage.NestResetState.NextEternalAt); the reward time comes from
-	PlayerData's PlaytimeSessionStartedAt and PlaytimeRewardsConfig.
+	to whichever comes first of the next playtime reward unlocking or the next
+	natural event spawning. The event time is published by the server as an
+	attribute (ReplicatedStorage.ActiveEvents.NextNaturalEventAt); the reward
+	time comes from PlayerData's PlaytimeSessionStartedAt and
+	PlaytimeRewardsConfig.
 ]]
 
 --//Services
@@ -66,7 +65,6 @@ function SessionTimeController.Start()
 			local now = Workspace:GetServerTimeNow()
 			-- Listed in tie-break order: the first of equal times wins.
 			local candidates = {
-				{ "Eternal", GetAttributeTime(ReplicatedStorage:FindFirstChild("NestResetState"), "NextEternalAt") },
 				{ "Event spawn", GetAttributeTime(ReplicatedStorage:FindFirstChild("ActiveEvents"), "NextNaturalEventAt") },
 				{ "Reward", GetNextRewardAt(playerData:FindFirstChild(STARTED_AT_KEY) :: ValueBase?, now) },
 			}

@@ -1,13 +1,11 @@
 --[[
 	WeightHoverController
 
-	Hovering the mouse over ANY player's base animal, or any egg growing in a
-	base (not wild/dropped eggs - those stay untracked), shows a light white
+	Hovering the mouse over ANY player's base animal shows a light white
 	Highlight on it and fades in Main.WeightFrame near the cursor with its
 	weight, fading it back out on hover-end. The weight itself is never
-	computed here - it's read off the WeightKg Attribute each spawn path
-	already caches (AnimalsService.SpawnBaseAnimal, GrowingEggsService's
-	SpawnBareEgg).
+	computed here - it's read off the WeightKg Attribute
+	AnimalsService.SpawnBaseAnimal already caches.
 ]]
 
 --//Services
@@ -72,11 +70,10 @@ local function untrackHoverable(model: Model)
 	end
 end
 
--- Gates on either AnimalId (a base animal) or EggName (a world egg - growing
--- in a base, or a wild/dropped one) - anything else (players, guards, base
--- props) is ignored.
+-- Gates on AnimalId (a base animal) - anything else (players, base props) is
+-- ignored.
 local function trackHoverable(model: Model)
-	if trackedHoverables[model] or not (model:GetAttribute("AnimalId") or model:GetAttribute("EggName")) then
+	if trackedHoverables[model] or not model:GetAttribute("AnimalId") then
 		return
 	end
 	trackedHoverables[model] = true
@@ -106,9 +103,8 @@ end
 
 -- Walks up every Model ancestor rather than stopping at the nearest one:
 -- several rigs group their parts into sub-Models (Ruota Rana's Head/Body/Legs,
--- Udin Din Din Dun's shoes and eyebrows, Spider Egg's legs), so the closest
--- Model ancestor of a hit part is usually one of those groups, not the tracked
--- animal/egg itself.
+-- Udin Din Din Dun's shoes and eyebrows), so the closest Model ancestor of a
+-- hit part is usually one of those groups, not the tracked animal itself.
 local function ResolveTracked(instance: Instance?): Model?
 	local model = instance and instance:FindFirstAncestorOfClass("Model")
 	while model do
@@ -163,14 +159,14 @@ local function TrackFolder(folder: Instance, trove: any)
 end
 
 local function ListenToPlot(plotFolder: Instance)
-	-- Only ever holds the two folder-level ChildAdded connections, which Refresh
+	-- Only ever holds the folder-level ChildAdded connection, which Refresh
 	-- genuinely has to re-establish. The plot-level signals below are connected
 	-- outside it: they're what *triggers* Refresh, so putting them in the same
 	-- trove would have Refresh's Clean disconnect them on its first run and
-	-- leave the plot permanently deaf. That matters because BaseAnimals and
-	-- GrowingEggs are created lazily by the server (GetBaseAnimalsFolder /
-	-- GetGrowingEggsFolder) *after* PlotAssignment sets the owner attribute, so
-	-- the ChildAdded that carries them always arrives after the first Refresh.
+	-- leave the plot permanently deaf. That matters because BaseAnimals is
+	-- created lazily by the server (GetBaseAnimalsFolder) *after*
+	-- PlotAssignment sets the owner attribute, so the ChildAdded that carries
+	-- it always arrives after the first Refresh.
 	-- Plot folders themselves are never destroyed, so these stay for good.
 	local trove = Trove.new()
 	plotTroves[plotFolder] = trove
@@ -180,10 +176,6 @@ local function ListenToPlot(plotFolder: Instance)
 		local baseAnimalsFolder = plotFolder:FindFirstChild("BaseAnimals")
 		if baseAnimalsFolder then
 			TrackFolder(baseAnimalsFolder, trove)
-		end
-		local growingEggsFolder = plotFolder:FindFirstChild("GrowingEggs")
-		if growingEggsFolder then
-			TrackFolder(growingEggsFolder, trove)
 		end
 	end
 

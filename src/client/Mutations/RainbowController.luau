@@ -2,30 +2,14 @@
 --[[
 	RainbowController
 
-	Makes Rainbow-mutation animals and eggs shimmer: every coloured part slides
-	round the colour wheel. On an animal, parts higher up the body sit further
-	along it, so the colours ripple up the animal; eyes and other dark details
-	keep their own colour. An egg's shell pieces keep the different colours
-	they were painted with and turn round the wheel together, so the pattern
-	cycles. This runs on every client, for every Rainbow model it can see: an
-	egg in a nest, carried, held or growing in a base, an animal placed, held,
-	ridden or in a reveal. Models that are far away, off screen or hidden (the
-	Hide pets setting) are skipped, since recolouring a hundred parts nobody
-	sees is wasted work on a phone.
+	Makes Rainbow animals and eggs cycle through the colour wheel: the egg
+	and the reveal, pets in bases, ridden and in
+	hand. Finds them by tag (Tags.RainbowAnimal, RainbowEgg - on the model
+	templates, and on a held animal's Tool) and recolours the parts that carry
+	a RainbowValue attribute (MutationsConfig.RAINBOW_*_ATTRIBUTE, set in
+	Studio). Local only, and only for models near the camera and in view.
 
-	Reads: models tagged Tags.RainbowAnimal or Tags.RainbowEgg (every clone of
-	a ServerAssets.Animals.Rainbow or Eggs.Rainbow model carries it; a held
-	animal's Tool takes the tag over while it's equipped, InventoryService),
-	each part's MutationsConfig.RAINBOW_VALUE_ATTRIBUTE, which marks it as a
-	part that cycles and says how bright it stays, and its optional
-	RAINBOW_HUE_ATTRIBUTE and RAINBOW_SATURATION_ATTRIBUTE. All are built into the Rainbow models in Studio
-	(tools/StampRainbowEggs.luau for the eggs).
-
-	Template copies the client borrowed (TemplateLoans) carry the tags too, and
-	are skipped.
-	A held model moves between the Backpack and the character without being
-	re-added, so being in the Workspace is checked on every update, not just
-	once when the model is added.
+	Numbers: MutationsConfig.Rainbow. Ported from Steal An Egg.
 ]]
 
 --//Services
@@ -104,6 +88,8 @@ local function Untrack(model: Model)
 end
 
 local function Track(instance: Instance)
+	-- Borrowed templates carry the tag too, and never need painting. (Not "only
+	-- in Workspace": a Tool is tagged while it's still in the Backpack.)
 	if not instance:IsA("Model") or tracked[instance] or TemplateLoans.IsLoanedCopy(instance) then
 		return
 	end
@@ -133,7 +119,8 @@ local function Track(instance: Instance)
 	end)
 end
 
--- HidePetsController hides an animal by making its parts fully transparent.
+-- An animal is hidden by making its parts fully transparent: HidePetsController
+-- does it to pets.
 local function IsHidden(entry: Tracked): boolean
 	local part = entry.samplePart
 	return part == nil or part.Transparency >= 1 or part.LocalTransparencyModifier >= 1

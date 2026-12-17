@@ -23,8 +23,6 @@ local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 --//Services
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local MountService = require(ServerScriptService.Server.Mount.MountService)
-local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
-local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 -- Injected in Start() from Services rather than require()d here - IndexService
 -- pulls in CurrencyService -> AnimalsService -> this module, so a require
 -- would cycle. Only read from GrantAnimal, which can't run before a profile
@@ -38,52 +36,13 @@ local AnimalsService
 -- which needs a loaded profile and so can't run before Start either.
 local SellService
 
+
 local InventoryService = {}
-
--- One saved egg (InventoryEggs) and one saved animal (InventoryAnimals, and
--- with its Offset, BaseAnimals). Mutation is a MutationsConfig name, nil for
--- a normal one.
-export type EggEntry = { EggName: string, EggScale: number, Mutation: string? }
-export type AnimalEntry = { AnimalName: string, Scale: number, Mutation: string? }
-
--- Only a known mutation is saved or stamped on a Tool.
-local CleanMutation = MutationsConfig.Clean
-
-local function NewEggEntry(eggName: string, eggScale: number, mutation: any?): EggEntry
-	return { EggName = eggName, EggScale = eggScale, Mutation = CleanMutation(mutation) }
-end
-
-local function NewAnimalEntry(animalName: string, scale: number, mutation: any?): AnimalEntry
-	return { AnimalName = animalName, Scale = scale, Mutation = CleanMutation(mutation) }
-end
 
 -- The Handle's weld to the built model. Named so the teardown can find it:
 -- it hangs off the Handle, which survives, so an unnamed one would be left
 -- pointing at a destroyed part and pile up a new one on every re-equip.
 local GRIP_WELD_NAME = "AnimalGrip"
-
--- The tags each held Tool took from its animal model, so the teardown takes
--- back exactly those. Weak keys: a destroyed Tool drops out on its own.
-local heldModelTags: { [Tool]: { string } } = setmetatable({}, { __mode = "k" }) :: any
-
--- The animal's parts are moved into the Tool and the model itself is thrown
--- away, so the model's tags (Tags.RainbowAnimal, which RainbowController
--- watches) would go with it. A Tool is a Model too, so it carries them while
--- held instead.
-local function CarryModelTags(animalModel: Model, tool: Tool)
-	local tags = animalModel:GetTags()
-	for _, tag in tags do
-		tool:AddTag(tag)
-	end
-	heldModelTags[tool] = tags
-end
-
-local function DropModelTags(tool: Tool)
-	for _, tag in heldModelTags[tool] or {} do
-		tool:RemoveTag(tag)
-	end
-	heldModelTags[tool] = nil
-end
 
 -- Weight per animal per scale, so a Tool can be named before its model exists.
 --
@@ -109,9 +68,8 @@ function InventoryService.GetAnimalWeight(animalName: string, scale: number): nu
 		return cached
 	end
 
-	-- Mutated copies share the normal model's shape, so one weight fits all of them.
 	local template = MutationModels.GetAnimal(animalName)
-	if not template then
+	if not template or not template:IsA("Model") then
 		return nil
 	end
 
@@ -139,7 +97,6 @@ local function DestroyAnimalModel(tool: Tool)
 	if grip then
 		grip:Destroy()
 	end
-	DropModelTags(tool)
 end
 
 -- Builds the animal into `tool`, next to the Handle that is always there.
@@ -160,7 +117,7 @@ local function BuildAnimalModel(tool: Tool)
 	DestroyAnimalModel(tool)
 
 	local template = MutationModels.GetAnimal(animalName, tool:GetAttribute("Mutation"))
-	if not template then
+	if not template or not template:IsA("Model") then
 		return
 	end
 
@@ -190,10 +147,7 @@ local function BuildAnimalModel(tool: Tool)
 	local character = tool.Parent
 	local player = character and Players:GetPlayerFromCharacter(character)
 	if player and AnimalsService then
-		tool:SetAttribute(
-			"MoneyPerSecond",
-			AnimalsService.GetAnimalMoneyPerSecond(player, animalName, scale, tool:GetAttribute("Mutation"))
-		)
+		tool:SetAttribute("MoneyPerSecond", AnimalsService.GetAnimalMoneyPerSecond(player, animalName, scale, tool:GetAttribute("Mutation")))
 	end
 	local guiRoot = AnimalStatsGui.Attach(animalModel, animalName, tool, primaryPart)
 
@@ -260,12 +214,9 @@ local function BuildAnimalModel(tool: Tool)
 	for _, part in animalModel:GetChildren() do
 		part.Parent = tool
 	end
-	CarryModelTags(animalModel, tool)
 	animalModel:Destroy()
-	-- Same Handle -> model join the egg tool builds (SpawnsEggsService.CreateEggTool):
-	-- pivot the model into place relative to the Handle, then WeldConstraint it
-	-- there. Both tool types now hang off their Handle identically, so the
-	-- RightGrip the engine welds on equip carries them the same way.
+	-- Pivoted into place relative to the Handle, then WeldConstraint'd there,
+	-- so the RightGrip the engine welds on equip carries it.
 
 	local newWeld = Instance.new("WeldConstraint", handle)
 	newWeld.Name = GRIP_WELD_NAME
@@ -285,16 +236,19 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 	end
 
 	local tool = Instance.new("Tool")
+	mutation = MutationsConfig.Clean(mutation)
 	tool.Name = `{MutationsConfig.DisplayName(animalName, mutation)} ({NumberFormat.Format(weight)} Kg)`
 	tool.RequiresHandle = true
 	tool.TextureId = AnimalsConfig.GetAnimalImage(animalName, mutation)
+	tool:SetAttribute("Mutation", mutation)
+	local mutationTag = MutationsConfig.GetToolTag(mutation)
+	if mutationTag then
+		tool:AddTag(mutationTag)
+	end
 	tool:SetAttribute("AnimalName", animalName)
 	tool:SetAttribute("Scale", scale)
 	tool:SetAttribute("WeightKg", weight)
 	tool:SetAttribute("AnimalId", animalId)
-	-- Read by BuildAnimalModel (which copy to hold), PlacementPreviewController
-	-- (the ghost) and the sell panel. Nil for a normal animal.
-	tool:SetAttribute("Mutation", mutation)
 	tool:SetAttribute("Category", "Pets")
 	tool:SetAttribute(InventoryConfig.RARITY_ATTRIBUTE, AnimalsConfig.GetRarity(animalName))
 	-- What the sell panel shows and totals; SellService pays the same figure.
@@ -310,16 +264,6 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 		DestroyAnimalModel(tool)
 	end)
 
-	return tool
-end
-
--- SpawnsEggsService builds the egg Tool; the sell price is stamped here, on the
--- side of the require cycle that can see SellService.
-local function CreateEggTool(entry: EggEntry, eggId: string): Tool?
-	local tool = SpawnsEggsService.CreateEggTool(entry.EggName, entry.EggScale, eggId, entry.Mutation)
-	if tool then
-		tool:SetAttribute("SellValue", SellService.GetEggValue(entry.EggName, entry.EggScale, entry.Mutation))
-	end
 	return tool
 end
 
@@ -341,174 +285,106 @@ function InventoryService.SwitchCategory(player: Player, category: string)
 	player:SetAttribute(InventoryConfig.ACTIVE_CATEGORY_ATTRIBUTE, category)
 end
 
--- Grants a claimed egg to the player: recorded in their profile under
--- InventoryEggs keyed by a fresh id, and handed over as an equivalent Tool
+-- Grants a newly won animal to the player: recorded in their profile under
+-- InventoryAnimals keyed by a fresh id, and handed over as an equivalent Tool
 -- sharing that same id, so any action performed on the Tool can be matched
--- back to its InventoryEggs entry. `mutation` (a MutationsConfig name) makes
--- it a mutated egg, which hatches a mutated animal.
-function InventoryService.GrantEgg(player: Player, eggName: string, eggScale: number, mutation: string?)
-	InventoryService.GrantEggWithId(player, HttpService:GenerateGUID(false), eggName, eggScale, mutation)
+-- back to its InventoryAnimals entry. Returns that id (nil if nothing was
+-- handed over). `showcase` false skips the claim card, for grants that play
+-- their own reveal (the throw).
+function InventoryService.GrantAnimal(player: Player, animalName: string, scale: number, showcase: boolean?): string?
+	IndexService.MarkDiscovered(player, animalName)
+	local animalId = HttpService:GenerateGUID(false)
+	-- Shown here rather than in GrantAnimalWithId, which also carries a base pet
+	-- back into the backpack - that's a move, not a claim.
+	if not InventoryService.GrantAnimalWithId(player, animalId, animalName, scale) then
+		return nil
+	end
+	if showcase ~= false then
+		ClaimShowcase.Animal(player, animalName)
+	end
+	return animalId
 end
 
--- Same as GrantEgg, but the caller supplies eggId instead of a fresh one being
--- minted - used by GiftingService so the id stays the same as the egg moves
--- between two players' InventoryEggs.
-function InventoryService.GrantEggWithId(player: Player, eggId: string, eggName: string, eggScale: number, mutation: string?)
-	local backpack = player:FindFirstChildOfClass("Backpack")
-	if not backpack then
-		return
+-- The first half of a grant that plays a reveal first (the throw, a fuse):
+-- the animal goes into the profile now, so leaving mid-reveal can't lose it,
+-- but no Tool and no claim card - GiveSavedAnimalTool hands those over once
+-- the reveal is done. Returns the new id (nil if the profile isn't loaded).
+function InventoryService.SaveAnimal(player: Player, animalName: string, scale: number, mutation: string?): string?
+	local inventoryAnimals = DataManager.Get(player, "InventoryAnimals")
+	if not inventoryAnimals then
+		return nil
 	end
-
-	local inventoryEggs = DataManager.Get(player, "InventoryEggs")
-	if not inventoryEggs then
-		return -- profile isn't loaded (yet)
-	end
-
-	local entry = NewEggEntry(eggName, eggScale, mutation)
-	local tool = CreateEggTool(entry, eggId)
-	if not tool then
-		return
-	end
-
-	inventoryEggs[eggId] = entry
-	tool.Parent = backpack
-	-- Fresh eggs and received gifts both come through here, and both are a claim.
-	ClaimShowcase.Egg(player, eggName, entry.Mutation)
+	IndexService.MarkDiscovered(player, animalName)
+	local animalId = HttpService:GenerateGUID(false)
+	inventoryAnimals[animalId] = { AnimalName = animalName, Scale = scale, Mutation = MutationsConfig.Clean(mutation) }
+	return animalId
 end
 
--- GrantEgg for a grant with a reveal to play first: saved to the profile now,
--- so leaving mid-reveal can't lose it, with the Tool following after toolDelay.
-function InventoryService.GrantEggAfter(player: Player, eggName: string, eggScale: number, toolDelay: number, mutation: string?)
-	local inventoryEggs = DataManager.Get(player, "InventoryEggs")
-	if not inventoryEggs then
-		return
+-- Whether the player carries InventoryConfig.MAX_ANIMALS animals already
+-- (true while the profile isn't loaded, so nothing is granted into it).
+function InventoryService.IsFull(player: Player): boolean
+	local inventoryAnimals = DataManager.Get(player, "InventoryAnimals")
+	if not inventoryAnimals then
+		return true
 	end
+	local count = 0
+	for _ in inventoryAnimals do
+		count += 1
+	end
+	return count >= InventoryConfig.MAX_ANIMALS
+end
 
-	local eggId = HttpService:GenerateGUID(false)
-	local entry = NewEggEntry(eggName, eggScale, mutation)
-	inventoryEggs[eggId] = entry
-
-	task.delay(toolDelay, function()
-		-- Gone from the profile if it was sold during the delay.
-		local backpack = player:FindFirstChildOfClass("Backpack")
-		if not backpack or not inventoryEggs[eggId] then
-			return
-		end
-		-- Shown as the reveal ends rather than at the grant, along with the Tool.
-		ClaimShowcase.Egg(player, eggName, entry.Mutation)
-
-		-- A respawn during the delay rebuilds every Tool from the profile, this one included.
-		for _, container in { backpack, player.Character } do
-			for _, tool in container and container:GetChildren() or {} do
-				if tool:GetAttribute("EggId") == eggId then
-					return
-				end
+-- The Tool for animalId, in the Backpack or held.
+function InventoryService.FindAnimalTool(player: Player, animalId: string): Tool?
+	for _, container in { player:FindFirstChildOfClass("Backpack"), player.Character } do
+		for _, tool in container and container:GetChildren() or {} do
+			if tool:IsA("Tool") and tool:GetAttribute("AnimalId") == animalId then
+				return tool
 			end
 		end
-
-		local tool = CreateEggTool(entry, eggId)
-		if tool then
-			tool.Parent = backpack
-		end
-	end)
+	end
+	return nil
 end
 
--- Mirror of GrantEgg: pulls an egg back out of the player's profile and
--- destroys its matching Tool - checking both the Backpack and the character
--- (a Tool being placed is typically still equipped, i.e. parented to the
--- character, not sitting in the Backpack). Returns the removed entry so the
--- caller knows what was taken (e.g. to spawn its world representation
--- elsewhere), or nil if eggId didn't match anything (already removed /
--- stale tool - up to the caller to treat that as a no-op).
-function InventoryService.RemoveEgg(player: Player, eggId: string): EggEntry?
-	local inventoryEggs = DataManager.Get(player, "InventoryEggs")
-	if not inventoryEggs or not inventoryEggs[eggId] then
+-- The second half: hands over the Tool for an animal SaveAnimal put in the
+-- profile, and pops its claim card. Nil if it left the profile meanwhile
+-- (sold, gifted). A respawn since the save already rebuilt the Tool from the
+-- profile, so an existing one is reused rather than duplicated.
+function InventoryService.GiveSavedAnimalTool(player: Player, animalId: string): Tool?
+	local inventoryAnimals = DataManager.Get(player, "InventoryAnimals")
+	local entry = inventoryAnimals and inventoryAnimals[animalId]
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not (entry and backpack) then
 		return nil
 	end
 
-	local removed = inventoryEggs[eggId]
-	inventoryEggs[eggId] = nil
-
-	local containers = { player:FindFirstChildOfClass("Backpack"), player.Character }
-	for _, container in containers do
-		if not container then
-			continue
+	local tool = InventoryService.FindAnimalTool(player, animalId)
+	if not tool then
+		tool = CreateAnimalTool(entry.AnimalName, entry.Scale, animalId, entry.Mutation)
+		if not tool then
+			return nil
 		end
-		for _, tool in container:GetChildren() do
-			if tool:IsA("Tool") and tool:GetAttribute("EggId") == eggId then
-				tool:Destroy()
-			end
-		end
+		tool.Parent = backpack
 	end
-
-	return removed
+	ClaimShowcase.Animal(player, entry.AnimalName, entry.Mutation)
+	return tool
 end
 
--- Grants a hatched-and-showcased animal to the player: recorded in their
--- profile under InventoryAnimals keyed by a fresh id, and handed over as an
--- equivalent Tool sharing that same id - same shape as GrantEgg.
-function InventoryService.GrantAnimal(player: Player, animalName: string, scale: number, mutation: string?)
-	IndexService.MarkDiscovered(player, animalName)
-	-- Shown here rather than in GrantAnimalWithId, which also carries a base pet
-	-- back into the backpack - that's a move, not a claim.
-	if InventoryService.GrantAnimalWithId(player, HttpService:GenerateGUID(false), animalName, scale, mutation) then
-		ClaimShowcase.Animal(player, animalName, mutation)
-	end
-	TutorialService.CompleteSection(player, "HatchEgg")
-end
-
--- GrantAnimal for a hatch with a showcase to play first: saved to the profile
--- now, so leaving mid-showcase can't lose it, with the Tool, claim card and
--- tutorial step following after toolDelay. Same shape as GrantEggAfter.
+-- SaveAnimal now, GiveSavedAnimalTool after toolDelay - for a reveal of a
+-- fixed length (the fuse).
 function InventoryService.GrantAnimalAfter(player: Player, animalName: string, scale: number, toolDelay: number, mutation: string?)
-	local inventoryAnimals = DataManager.Get(player, "InventoryAnimals")
-	if not inventoryAnimals or not AnimalsConfig.Pets[animalName] then
-		return
+	local animalId = InventoryService.SaveAnimal(player, animalName, scale, mutation)
+	if animalId then
+		task.delay(toolDelay, InventoryService.GiveSavedAnimalTool, player, animalId)
 	end
-
-	IndexService.MarkDiscovered(player, animalName)
-	local animalId = HttpService:GenerateGUID(false)
-	local entry = NewAnimalEntry(animalName, scale, mutation)
-	inventoryAnimals[animalId] = entry
-
-	task.delay(toolDelay, function()
-		-- Gone from the profile if it was sold, placed or gifted during the delay.
-		local backpack = player:FindFirstChildOfClass("Backpack")
-		if not backpack or inventoryAnimals[animalId] ~= entry then
-			return
-		end
-		ClaimShowcase.Animal(player, animalName, mutation)
-		TutorialService.CompleteSection(player, "HatchEgg")
-
-		-- A respawn during the delay rebuilds every Tool from the profile, this one included.
-		for _, container in { backpack, player.Character } do
-			for _, tool in container and container:GetChildren() or {} do
-				if tool:GetAttribute("AnimalId") == animalId then
-					return
-				end
-			end
-		end
-
-		local tool = CreateAnimalTool(animalName, scale, animalId, entry.Mutation)
-		if tool then
-			tool.Parent = backpack
-		end
-	end)
 end
 
 -- Same as GrantAnimal, but the caller supplies animalId instead of a fresh
 -- one being minted - used by AnimalsService.UnequipBaseAnimal so the id stays
 -- the same across the BaseAnimals -> InventoryAnimals round trip (a fresh id
 -- here would desync it from anything else still referencing the old one).
--- Returns whether the animal was actually handed over. `mutation` travels
--- with it, so a placed, gifted or unplaced animal keeps its mutation.
-function InventoryService.GrantAnimalWithId(
-	player: Player,
-	animalId: string,
-	animalName: string,
-	scale: number,
-	mutation: string?
-): boolean
+-- Returns whether the animal was actually handed over.
+function InventoryService.GrantAnimalWithId(player: Player, animalId: string, animalName: string, scale: number, mutation: string?): boolean
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	if not backpack then
 		return false
@@ -519,20 +395,22 @@ function InventoryService.GrantAnimalWithId(
 		return false -- profile isn't loaded (yet)
 	end
 
-	local entry = NewAnimalEntry(animalName, scale, mutation)
-	local tool = CreateAnimalTool(animalName, scale, animalId, entry.Mutation)
+	local tool = CreateAnimalTool(animalName, scale, animalId, mutation)
 	if not tool then
 		return false
 	end
 
-	inventoryAnimals[animalId] = entry
+	inventoryAnimals[animalId] = { AnimalName = animalName, Scale = scale, Mutation = MutationsConfig.Clean(mutation) }
 	tool.Parent = backpack
 	return true
 end
 
 -- Mirror of GrantAnimal: pulls an animal back out of the player's profile
--- and destroys its matching Tool - same shape as RemoveEgg.
-function InventoryService.RemoveAnimal(player: Player, animalId: string): AnimalEntry?
+-- and destroys its matching Tool - checking both the Backpack and the
+-- character (a Tool being placed is typically still equipped, i.e. parented
+-- to the character). Returns the removed entry, or nil if animalId didn't
+-- match anything (already removed / stale tool - a no-op for the caller).
+function InventoryService.RemoveAnimal(player: Player, animalId: string): { AnimalName: string, Scale: number, Mutation: string? }?
 	local inventoryAnimals = DataManager.Get(player, "InventoryAnimals")
 	if not inventoryAnimals or not inventoryAnimals[animalId] then
 		return nil
@@ -559,10 +437,10 @@ function InventoryService.RemoveAnimal(player: Player, animalId: string): Animal
 end
 
 -- Backpack contents aren't guaranteed to survive a respawn, so every
--- CharacterAdded re-derives the player's Tools from their saved InventoryEggs
--- (the source of truth) instead of relying on the old Tools having stuck
--- around. Tools already present (matched by EggId) are left alone so this is
--- safe to call repeatedly without duplicating anything.
+-- CharacterAdded re-derives the player's Tools from their saved
+-- InventoryAnimals (the source of truth) instead of relying on the old Tools
+-- having stuck around. The old ones are cleared first, so this is safe to call
+-- repeatedly without duplicating anything.
 --
 -- Cheap to repeat, because an animal Tool is a Handle and some attributes until
 -- it is equipped (see CreateAnimalTool). This used to rebuild and replicate every
@@ -579,33 +457,21 @@ function InventoryService.GiveInventoryTools(player: Player)
 		return
 	end
 
-	local inventoryEggs = DataManager.Get(player, "InventoryEggs")
 	local inventoryAnimals = DataManager.Get(player, "InventoryAnimals")
-	if not inventoryEggs and not inventoryAnimals then
+	if not inventoryAnimals then
 		return
 	end
 
 	for _, tool in backpack:GetChildren() do
-		if tool:IsA("Tool") and (tool:GetAttribute("EggId") or tool:GetAttribute("AnimalId")) then
+		if tool:IsA("Tool") and tool:GetAttribute("AnimalId") then
 			tool:Destroy()
 		end
 	end
 
-	if inventoryEggs then
-		for eggId, eggData in inventoryEggs do
-			local tool = CreateEggTool(NewEggEntry(eggData.EggName, eggData.EggScale, eggData.Mutation), eggId)
-			if tool then
-				tool.Parent = backpack
-			end
-		end
-	end
-
-	if inventoryAnimals then
-		for animalId, animalData in inventoryAnimals do
-			local tool = CreateAnimalTool(animalData.AnimalName, animalData.Scale, animalId, CleanMutation(animalData.Mutation))
-			if tool then
-				tool.Parent = backpack
-			end
+	for animalId, animalData in inventoryAnimals do
+		local tool = CreateAnimalTool(animalData.AnimalName, animalData.Scale, animalId, animalData.Mutation)
+		if tool then
+			tool.Parent = backpack
 		end
 	end
 end

@@ -1,7 +1,7 @@
 --[[
 	MiniGamesConfig
 
-	The mini games a player can play while locked on their treadmill
+	The mini games a player can play while locked on their barbell
 	(HUD.MiniGames opens Main.Frames.MiniGames, MiniGamesController). Flappy Bird
 	is the only one so far; its panel is Main.Frames.FlappyBird, run by
 	FlappyBirdGame on the client and paid out by MiniGamesService.
@@ -33,9 +33,9 @@ MiniGamesConfig.FlappyBird = {
 	GapMaxY = 0.62,
 
 	-- Reward: each pipe passed pays this many seconds of the player's base
-	-- treadmill Speed/s (TreadmillService.GetBaseSpeedPerSecond), never less
+	-- barbell Power/s (TrainingService.GetBasePowerPerSecond), never less
 	-- than MinSpeedPerPipe.
-	SecondsOfSpeedPerPipe = 3,
+	SecondsOfPowerPerPipe = 3,
 	MinSpeedPerPipe = 5,
 
 	-- Anti-cheat (MiniGamesService): a run reports its own score, so the server

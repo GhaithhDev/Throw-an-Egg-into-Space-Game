@@ -2,7 +2,7 @@
 	RaisedButton
 
 	Helpers for the hand-authored raised two-look button: the new-item popup's
-	button and the offers' Buy buttons. The button carries both looks - a ReadyColor /
+	button, the offers' Buy buttons. The button carries both looks - a ReadyColor /
 	NotReadyColor gradient on Main and a matching shade under it - and exactly
 	one of each is on. Green (can afford) is its Ready look, red its NotReady
 	one. Its price lives in Main as "TextLabel".

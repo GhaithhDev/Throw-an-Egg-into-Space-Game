@@ -20,13 +20,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 --//Configs
 local AdminConfig = require(ReplicatedStorage.Shared.Configs.AdminConfig)
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
+local AreasConfig = require(ReplicatedStorage.Shared.Configs.AreasConfig)
 local AurasConfig = require(ReplicatedStorage.Shared.Configs.AurasConfig)
 local BaseUpgradesConfig = require(ReplicatedStorage.Shared.Configs.BaseUpgradesConfig)
-local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 local TrailsConfig = require(ReplicatedStorage.Shared.Configs.TrailsConfig)
-local TreadmillConfig = require(ReplicatedStorage.Shared.Configs.TreadmillConfig)
+local TrainingConfig = require(ReplicatedStorage.Shared.Configs.TrainingConfig)
 
 --//Modules
 local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
@@ -40,10 +40,10 @@ local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local AnimalsService
 local CurrencyService
 local DataManager
+local ThrowService
 local InventoryService
 local MonetizationService
 local PlotAssignment
-local TreadmillService
 
 export type Command = {
 	Parse: (args: { [string]: any }) -> (any?, string?),
@@ -83,7 +83,7 @@ local function parseScale(raw: any): (number?, string?)
 	return math.min(scale, AdminConfig.MAX_GRANT_SCALE)
 end
 
--- A Grant Egg / Grant Animal pick: the name, and its mutation if the picked
+-- A Grant Animal pick: the name, and its mutation if the picked
 -- entry was a mutated one. A mutation that isn't real fails the pick rather
 -- than quietly granting the normal one.
 local function parseMutatedPick(raw: any, isKnown: (string) -> boolean): (string?, string?, boolean)
@@ -132,44 +132,42 @@ Commands.SetCash = {
 	end,
 }
 
-Commands.AddSpeed = {
+Commands.AddPower = {
 	Parse = function(args)
-		local amount, err = parsePositiveAmount(args.A, "speed")
+		local amount, err = parsePositiveAmount(args.A, "Power")
 		if not amount then return nil, err end
 		return { Amount = amount }
 	end,
 	Apply = function(player, data)
-		DataManager.Add(player, "Speed", data.Amount)
-		TreadmillService.ApplySpeed(player)
-		ClaimShowcase.Speed(player, data.Amount)
-		return `Gave {NumberFormat.Format(data.Amount)} Speed`
+		DataManager.Add(player, "Power", data.Amount)
+		ClaimShowcase.Power(player, data.Amount)
+		return `Gave {NumberFormat.Format(data.Amount)} Power`
 	end,
 }
 
-Commands.SetSpeed = {
+Commands.SetPower = {
 	Parse = function(args)
 		local amount = AdminConfig.ParseAmount(args.A)
-		if not amount or amount < 1 then
-			return nil, "Enter a valid speed (1 or higher)."
+		if not amount or amount < 0 then
+			return nil, "Enter a valid Power amount (0 or higher)."
 		end
 		return { Amount = amount }
 	end,
 	Apply = function(player, data)
-		DataManager.Set(player, "Speed", data.Amount)
-		TreadmillService.ApplySpeed(player)
-		return `Set Speed to {NumberFormat.Format(data.Amount)}`
+		DataManager.Set(player, "Power", data.Amount)
+		return `Set Power to {NumberFormat.Format(data.Amount)}`
 	end,
 }
 
-Commands.UpgradeTreadmill = {
+Commands.UpgradeTraining = {
 	Parse = function(args)
-		local level, err = parseLevel(args.A, TreadmillConfig.MAX_LEVEL)
+		local level, err = parseLevel(args.A, TrainingConfig.MAX_LEVEL)
 		if not level then return nil, err end
 		return { Level = level }
 	end,
 	Apply = function(player, data)
-		DataManager.Set(player, "TreadmillLevel", data.Level)
-		return `Set treadmill to level {data.Level}`
+		DataManager.Set(player, "TrainingLevel", data.Level)
+		return `Set barbell to level {data.Level}`
 	end,
 }
 
@@ -189,25 +187,6 @@ Commands.UpgradeBase = {
 ------------------------------------------------------------------
 -- Grants
 ------------------------------------------------------------------
-
-Commands.GrantEgg = {
-	Parse = function(args)
-		local eggName, mutation, ok = parseMutatedPick(args.A, function(name)
-			return EggsConfig.Eggs[name] ~= nil
-		end)
-		if not ok then
-			return nil, "Pick an egg first."
-		end
-		local scale, err = parseScale(args.B)
-		if not scale then return nil, err end
-		return { EggName = eggName, Mutation = mutation, Scale = scale }
-	end,
-	Apply = function(player, data)
-		local mutation = MutationsConfig.Clean(data.Mutation)
-		InventoryService.GrantEgg(player, data.EggName, data.Scale, mutation)
-		return `Gave {MutationsConfig.DisplayName(data.EggName, mutation)} (scale {data.Scale})`
-	end,
-}
 
 Commands.GrantAnimal = {
 	Parse = function(args)
@@ -261,6 +240,20 @@ local function buildCosmeticCommand(category: string, config, label: string): Co
 	}
 end
 
+-- The next throw reaches this area whatever the Power.
+Commands.ForceThrow = {
+	Parse = function(args)
+		if typeof(args.A) ~= "string" or not AreasConfig.GetAreaIndex(args.A) then
+			return nil, "Pick an area first."
+		end
+		return { Area = args.A }
+	end,
+	Apply = function(player, data)
+		ThrowService.ForceNextThrow(player, data.Area)
+		return `The next throw reaches {AreasConfig.DisplayName(data.Area)}`
+	end,
+}
+
 Commands.GiveTrail = buildCosmeticCommand("Trails", TrailsConfig, "trail")
 Commands.GiveAura = buildCosmeticCommand("Auras", AurasConfig, "aura")
 
@@ -276,7 +269,7 @@ local function keysOf(map: { [string]: any }?): { string }
 	return keys
 end
 
--- Every pet and egg goes: the placed pets come off the base first (back into
+-- Every pet goes: the placed pets come off the base first (back into
 -- the inventory), then every inventory entry and its Tool is removed.
 Commands.ClearInventory = {
 	Parse = noArgs,
@@ -286,11 +279,7 @@ Commands.ClearInventory = {
 		for _, animalId in animalIds do
 			InventoryService.RemoveAnimal(player, animalId)
 		end
-		local eggIds = keysOf(DataManager.Get(player, "InventoryEggs"))
-		for _, eggId in eggIds do
-			InventoryService.RemoveEgg(player, eggId)
-		end
-		return `Removed {#animalIds} pets and {#eggIds} eggs`
+		return `Removed {#animalIds} pets`
 	end,
 }
 
@@ -313,10 +302,10 @@ function AdminPlayerCommands.Start(Services: { [string]: any })
 	AnimalsService = Services.AnimalsService
 	CurrencyService = Services.CurrencyService
 	DataManager = Services.Manager
+	ThrowService = Services.ThrowService
 	InventoryService = Services.InventoryService
 	MonetizationService = Services.MonetizationService
 	PlotAssignment = Services.PlotAssignment
-	TreadmillService = Services.TreadmillService
 end
 
 return AdminPlayerCommands

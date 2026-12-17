@@ -2,7 +2,7 @@
 	ClaimShowcaseController
 
 	The client half of ClaimShowcase: a card pops up in ClaimShowcase.Row for
-	every bit of cash, speed, egg or animal the server says the player just
+	every bit of cash, Power or animal the server says the player just
 	got. The row is its own ScreenGui rather than part of HUD, so it still shows
 	while a popup has the HUD hidden - which is exactly when daily, playtime and
 	index rewards are claimed.
@@ -20,7 +20,6 @@ local TweenService = game:GetService("TweenService")
 --//Configs
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local ClaimShowcaseConfig = require(ReplicatedStorage.Shared.Configs.ClaimShowcaseConfig)
-local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
@@ -45,7 +44,7 @@ local shown: { GuiObject } = {}
 local nextLayoutOrder = 0
 
 -- Fills in the card's label and icon. False for a value the card can't show
--- (an unknown egg / animal name), so nothing half-filled goes up.
+-- (an unknown animal name), so nothing half-filled goes up.
 local function Fill(card: GuiObject, kind: string, value: any, mutation: string?): boolean
 	local label = card:FindFirstChild("Label")
 	local icon = card:FindFirstChild("Icon")
@@ -56,14 +55,8 @@ local function Fill(card: GuiObject, kind: string, value: any, mutation: string?
 	local rarity: string?
 	if kind == Kinds.Cash and typeof(value) == "number" then
 		label.Text = `+${NumberFormat.Format(value)}`
-	elseif kind == Kinds.Speed and typeof(value) == "number" then
+	elseif kind == Kinds.Power and typeof(value) == "number" then
 		label.Text = `+{NumberFormat.Format(value)}`
-	elseif kind == Kinds.Egg and typeof(value) == "string" and EggsConfig.Eggs[value] then
-		label.Text = MutationsConfig.DisplayName(value, mutation)
-		rarity = EggsConfig.Eggs[value].Rarity
-		if icon and icon:IsA("ImageLabel") then
-			icon.Image = EggsConfig.GetEggImage(value, mutation)
-		end
 	elseif kind == Kinds.Animal and typeof(value) == "string" and AnimalsConfig.Pets[value] then
 		label.Text = MutationsConfig.DisplayName(value, mutation)
 		rarity = AnimalsConfig.GetRarity(value)

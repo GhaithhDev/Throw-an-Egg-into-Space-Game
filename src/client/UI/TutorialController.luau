@@ -12,13 +12,16 @@
 	groups that step needs (TutorialConfig.KeepHUD). The banner steps aside while a
 	popup is open: then the spotlit button is the instruction.
 
-	Targets that can change under the player (nearest egg, the egg that's ready) are re-picked every TutorialConfig.TargetRefreshInterval seconds
-	from one RenderStepped loop, which also ticks the WaitEgg countdown.
+	Targets that can stream in or be respawned under the player (the barbell) are re-picked every TutorialConfig.TargetRefreshInterval seconds from
+	one RenderStepped loop. Nothing is pointed at while a throw is playing out, and the
+	banner is away - the camera is ThrowController's then.
 
-	The UI sections (BuyTrail, DailyReward) are "flows": while
-	their frame is closed the arrow + guide line lead to the shop stand (DailyRewards has no
+	The UI sections (Throw, Leave, BuyTrail, DailyReward) are "flows": while
+	their frame is closed the arrow + trail lead to the shop stand (DailyRewards has no
 	stand, so it is opened outright and reopened if closed early); once it is open the
-	3D pointer stops and UIHighlightController spotlights the button to press. When the
+	3D pointer stops and UIHighlightController spotlights the button to press. Throw's
+	button (HUD.ThrowEgg) is always up in the hub, and Leave's
+	(Main.Frames.TrainingLeave) is on screen by itself while training. When the
 	server marks the section done while the frame is still open, the X is spotlit
 	instead and the next section waits for the frame to close.
 ]]
@@ -27,7 +30,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
 --//Configs
@@ -37,17 +39,16 @@ local TutorialConfig = require(ReplicatedStorage.Shared.Configs.TutorialConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
-local TimeFormat = require(ReplicatedStorage.Shared.Packages.TimeFormat)
 
 --//Controllers
 local DailyRewardsController = require(script.Parent.DailyRewardsController)
-local GrowingEggGuiController = require(script.Parent.Parent.Eggs.GrowingEggGuiController)
 local GuideTrail = require(script.Parent.GuideTrail)
 local HideHUDController = require(script.Parent.HideHUDController)
 local ObjectiveIndicatorController = require(script.Parent.ObjectiveIndicatorController)
 local PopupController = require(script.Parent.PopupController)
-local SoundController = require(script.Parent.Parent.Sound.SoundController)
-local TreadmillController = require(script.Parent.Parent.Plot.TreadmillController)
+local TrainingController = require(script.Parent.Parent.Plot.TrainingController)
+local ThrowButtonController = require(script.Parent.Parent.Throw.ThrowButtonController)
+local ThrowController = require(script.Parent.Parent.Throw.ThrowController)
 local UIHighlightController = require(script.Parent.UIHighlightController)
 local UIRef = require(script.Parent.UIRef)
 
@@ -75,9 +76,9 @@ local activeTutorial: string? = nil
 local character: Model? = nil
 local renderConnection: RBXScriptConnection? = nil
 local playerBase: Instance? = nil
-local currentTarget: Instance? = nil -- what the guide line and the indicator point at right now
-local heldKeep: { string }? = nil -- the HUD groups the tutorial's hold keeps; nil while it holds nothing
+local currentTarget: Instance? = nil -- what the trail and the indicator point at right now
 local nextTargetRefresh = 0
+local heldKeep: { string }? = nil -- the HUD groups the tutorial's hold keeps; nil while it holds nothing
 local reopenAt: number? = nil -- when a flow's self-opened frame gets reopened after being closed early
 local closing: { frame: Frame, connection: RBXScriptConnection }? = nil -- the close phase, while a done section's frame is still open
 
@@ -120,50 +121,9 @@ local function GetBaseModel(): Model?
 	return playerBase:FindFirstChildWhichIsA("Model")
 end
 
--- Eggs sit inside nest models under Spawns.Eggs (dropped ones directly in the folder);
--- the egg model is the one carrying the EggName attribute.
-local function NearestEgg(): Model?
-	local origin = CharacterPosition()
-	local functional = Workspace:FindFirstChild("Functional")
-	local spawns = functional and functional:FindFirstChild("Spawns")
-	local eggsFolder = spawns and spawns:FindFirstChild("Eggs")
-	if not origin or not eggsFolder then
-		return nil
-	end
-	local best: Model? = nil
-	local bestDistance = math.huge
-	for _, descendant in eggsFolder:GetDescendants() do
-		if descendant:IsA("Model") and descendant:GetAttribute("EggName") ~= nil then
-			local distance = (descendant:GetPivot().Position - origin).Magnitude
-			if distance < bestDistance then
-				best, bestDistance = descendant, distance
-			end
-		end
-	end
-	return best
-end
-
--- The egg growing in our base: a Ready one if there is one, else the first.
-local function GrowingEgg(): Model?
-	local folder = playerBase and playerBase:FindFirstChild("GrowingEggs")
-	if not folder then
-		return nil
-	end
-	local first: Model? = nil
-	for _, egg in folder:GetChildren() do
-		if egg:IsA("Model") then
-			if egg:GetAttribute("Ready") then
-				return egg
-			end
-			first = first or egg
-		end
-	end
-	return first
-end
-
--- The client-spawned treadmill model, or its marker part before it exists.
-local function TreadmillTarget(): Instance?
-	local model = TreadmillController.GetTreadmillModel()
+-- The client-spawned barbell model, or its marker part before it exists.
+local function TrainingTarget(): Instance?
+	local model = TrainingController.GetTrainingModel()
 	if model then
 		return model
 	end
@@ -171,7 +131,7 @@ local function TreadmillTarget(): Instance?
 	local functional = Workspace:FindFirstChild("Functional")
 	local markersFolder = functional and functional:FindFirstChild("BaseItemsSpawnCFrames")
 	local markers = plotNumber and markersFolder and markersFolder:FindFirstChild(plotNumber)
-	return markers and markers:FindFirstChild("TreadmillCFrame")
+	return markers and markers:FindFirstChild("TrainingCFrame")
 end
 
 -- A Hub shop's model (Map.Hub.<shop>.<shop>, the thing AffordNoticeController hangs the
@@ -236,7 +196,7 @@ local function CloseButtonOf(frame: Instance): GuiObject?
 end
 
 ------------------------------------------------------------------------
--- Guide line + indicator
+-- Trail + indicator
 ------------------------------------------------------------------------
 
 local function ClearTarget()
@@ -253,8 +213,20 @@ local function ClearHighlight()
 	end
 end
 
+-- Leads the arrows to `target`, if there's a floor spot to lead to.
+local function LeadTo(target: Instance)
+	local goal = TutorialSpots.GroundUnder(target)
+	if goal then
+		GuideTrail.Show(goal)
+	end
+end
+
 local function SetTarget(target: Instance?, sectionName: string, showBox: boolean)
 	if target == currentTarget then
+		-- Measured again: its parts may have been streaming in last time.
+		if target then
+			LeadTo(target)
+		end
 		return
 	end
 	ClearTarget()
@@ -267,10 +239,7 @@ local function SetTarget(target: Instance?, sectionName: string, showBox: boolea
 		ShowBox = showBox,
 		Focus = true,
 	})
-	local goal = TutorialSpots.GroundUnder(target)
-	if goal then
-		GuideTrail.Show(goal)
-	end
+	LeadTo(target)
 end
 
 local function SetHighlight(button: GuiObject?)
@@ -284,23 +253,12 @@ end
 -- What each section points at, and whether the indicator should box it (the base is
 -- the whole floor, so no box there).
 local sectionTargets: { [string]: () -> (Instance?, boolean) } = {
-	Steal = function()
-		return NearestEgg(), true
-	end,
-	Escape = function()
-		return GetBaseModel().PrimaryPart, false
-	end,
-	PlaceEgg = function()
-		return GetBaseModel().PrimaryPart, false
-	end,
-	HatchEgg = function()
-		return GrowingEgg(), true
+	Train = function()
+		return TrainingTarget(), true
 	end,
 	PlacePet = function()
-		return GetBaseModel().PrimaryPart, false
-	end,
-	Treadmill = function()
-		return TreadmillTarget(), true
+		local base = GetBaseModel()
+		return base and base.PrimaryPart, false
 	end,
 }
 
@@ -316,6 +274,19 @@ type Flow = {
 }
 
 local sectionFlows: { [string]: Flow } = {
+	-- No frame to open: the button is up wherever they stand in the hub.
+	Throw = {
+		Button = function()
+			return ThrowButtonController.GetButton()
+		end,
+	},
+	-- No frame to open: the button shows on its own while training.
+	Leave = {
+		Button = function()
+			local button = framesFolder:FindFirstChild("TrainingLeave")
+			return if button and button:IsA("GuiObject") and button.Visible then button else nil
+		end,
+	},
 	BuyTrail = {
 		Frame = "Aura/Trail",
 		Stand = function()
@@ -365,14 +336,20 @@ local function RefreshFlow(sectionName: string, flow: Flow)
 end
 
 -- A popup's header and X sit under the banner, so it steps aside while one is
--- open; the spotlit button (or X) is the instruction then.
+-- open; the spotlit button (or X) is the instruction then. A throw hides it too:
+-- it draws over everything, so it would cover the flight and the reveal.
 local function BannerShouldShow(): boolean
-	return activeTutorial ~= nil and not PopupController.IsAnyOpen()
+	return activeTutorial ~= nil and not PopupController.IsAnyOpen() and not ThrowController.IsThrowing()
 end
 
 local function RefreshTarget()
 	if closing then
 		return -- the X is spotlit; nothing else to point at until the frame closes
+	end
+	if ThrowController.IsThrowing() then
+		ClearTarget()
+		ClearHighlight()
+		return
 	end
 	local flow = activeTutorial and sectionFlows[activeTutorial]
 	if flow then
@@ -406,19 +383,6 @@ local function Update()
 	if now >= nextTargetRefresh then
 		nextTargetRefresh = now + TutorialConfig.TargetRefreshInterval
 		RefreshTarget()
-	end
-
-	if activeTutorial == "WaitEgg" then
-		local egg = GrowingEgg()
-		local secondsLeft = egg and GrowingEggGuiController.GetSecondsLeft(egg)
-		if not secondsLeft then
-			return -- no egg yet / billboard hasn't rendered; keep the static section text
-		end
-		if secondsLeft <= 0 then
-			TutorialBanner.SetTitle(TutorialConfig.EggReadyText)
-		else
-			TutorialBanner.SetTitle(`{TutorialConfig.Text.WaitEgg} {TimeFormat.FormatClock(secondsLeft)}`)
-		end
 	end
 end
 
@@ -503,8 +467,7 @@ local function EnterClosePhase(frame: Frame)
 end
 
 function TutorialController.Start()
-	local mainGui = UIRef.Main()
-	framesFolder = mainGui:WaitForChild("Frames")
+	framesFolder = UIRef.Await({ "Main", "Frames" })
 	TutorialBanner.Await()
 
 	tutorialInfo = Net:RemoteFunction(RemoteConfig.Tutorial.GetTutorialData.Name):InvokeServer()
@@ -519,13 +482,12 @@ function TutorialController.Start()
 	character = localPlayer.Character or localPlayer.CharacterAdded:Wait()
 	localPlayer.CharacterAdded:Connect(function(newCharacter)
 		character = newCharacter
-		-- re-point from the new character on the next tick
+		-- reset the trail for the new character; re-pick on the next tick
 		ClearTarget()
 		nextTargetRefresh = 0
 	end)
 
 	Net:RemoteEvent(RemoteConfig.Tutorial.TutorialInfoUpdated.Name).OnClientEvent:Connect(function(newTutorialInfo)
-		--SoundController.PlayLocalSound(SoundService.SFX.sparkles)
 		tutorialInfo = newTutorialInfo
 		if closing then
 			return -- already holding for a frame to close; SyncActiveSection runs then
@@ -546,6 +508,11 @@ function TutorialController.Start()
 	end
 
 	renderConnection = RunService.RenderStepped:Connect(Update)
+	-- At once, so the spotlight and banner don't linger over a starting throw.
+	ThrowController.Changed:Connect(function()
+		TutorialBanner.SetVisible(BannerShouldShow())
+		RefreshTarget()
+	end)
 	WaitUntilBase()
 	if activeTutorial then
 		ShowSection(activeTutorial)

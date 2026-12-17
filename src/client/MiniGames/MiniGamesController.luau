@@ -4,7 +4,7 @@
 	The Mini Games button (HUD.MiniGames) and the panels it leads to, all built
 	in Studio:
 
-	  HUD.MiniGames           - shown only while PlayerData.OnTreadmill is true
+	  HUD.MiniGames           - shown only while PlayerData.OnTraining is true
 	  Main.Frames.MiniGames   - the three cards; opened and closed by
 	                            PopupController through the frame's own
 	                            ToggleButton / CloseButton ObjectValues
@@ -12,7 +12,7 @@
 	                            and the GameOver card's Back button move between
 	                            the two panels here
 
-	Stepping off the treadmill closes whichever panel is open.
+	Stepping off the barbell closes whichever panel is open.
 ]]
 
 --//Services
@@ -20,7 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
 --//Configs
-local TreadmillConfig = require(ReplicatedStorage.Shared.Configs.TreadmillConfig)
+local TrainingConfig = require(ReplicatedStorage.Shared.Configs.TrainingConfig)
 
 --//Controllers
 local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
@@ -33,7 +33,7 @@ local MiniGamesController = {}
 local menu: Frame
 local flappy: Frame
 local button: GuiButton? = nil
-local onTreadmill = false
+local onTraining = false
 
 local function showFlappyBird()
 	SoundController.PlayLocalSound(SoundService.SFX.Click)
@@ -47,8 +47,8 @@ local function showMenu()
 	PopupController.Open(menu)
 end
 
-local function onTreadmillChanged(value: boolean)
-	onTreadmill = value
+local function onTrainingChanged(value: boolean)
+	onTraining = value
 	if button then
 		button.Visible = value
 	end
@@ -69,11 +69,11 @@ function MiniGamesController.Start()
 
 	UIRef.OnReady({ "HUD", "MiniGames" }, function(found)
 		button = found :: GuiButton
-		;(button :: GuiButton).Visible = onTreadmill
+		;(button :: GuiButton).Visible = onTraining
 	end)
 
-	PlayerDataClient.Observe(TreadmillConfig.X2Boost.ON_TREADMILL_VALUE, function(value)
-		onTreadmillChanged(value == true)
+	PlayerDataClient.Observe(TrainingConfig.X2Boost.ON_TRAINING_VALUE, function(value)
+		onTrainingChanged(value == true)
 	end)
 end
 

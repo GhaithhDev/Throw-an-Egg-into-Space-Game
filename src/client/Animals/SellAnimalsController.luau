@@ -5,8 +5,8 @@
 	player walks up to a booth hitbox (Tags.SellAnimalsHitbox) or triggers its
 	prompt, and closes again once they walk away.
 
-	The panel lists the egg or pet Tools in the Backpack and character (the Eggs
-	/ Pets tabs), sorted by weight or value. Each one is a clone of
+	The panel lists the pet Tools in the Backpack and character (the Pets
+	tab), sorted by weight or value. Each one is a clone of
 	Assets.SellAnimalSlot, priced from the SellValue attribute InventoryService
 	stamps on the Tool. Ticked cards add up into the footer's total and Sell
 	sends their ids to SellService, which re-prices them itself.
@@ -71,8 +71,8 @@ local isSelling = false
 local refreshQueued = false
 local wasNearBooth = false
 
--- Every egg and pet Tool carries its id, a Category and a SellValue (see
--- InventoryService); a bat has none of them and is skipped.
+-- Every pet Tool carries its id, a Category and a SellValue (see
+-- InventoryService); any other Tool has none of them and is skipped.
 local function CollectItems()
 	table.clear(items)
 	for _, container in { localPlayer:FindFirstChildOfClass("Backpack"), localPlayer.Character } do
@@ -83,7 +83,7 @@ local function CollectItems()
 			if not tool:IsA("Tool") then
 				continue
 			end
-			local id = tool:GetAttribute("AnimalId") or tool:GetAttribute("EggId")
+			local id = tool:GetAttribute("AnimalId")
 			local itemCategory = tool:GetAttribute(InventoryConfig.CATEGORY_ATTRIBUTE)
 			if typeof(id) == "string" and typeof(itemCategory) == "string" then
 				items[id] = {
@@ -105,14 +105,9 @@ local function CollectItems()
 end
 
 -- What the item earns each second, recovered from its price: a pet sells for
--- PET_SECONDS_OF_INCOME of its income, an egg for EGG_FRACTION_OF_PET of the
--- pet it hatches into, so for an egg this is that pet's rate.
+-- PET_SECONDS_OF_INCOME of its income.
 local function IncomePerSecond(item: Item): number
-	local seconds = SellConfig.PET_SECONDS_OF_INCOME
-	if item.Category == InventoryConfig.Categories.Eggs then
-		seconds *= SellConfig.EGG_FRACTION_OF_PET
-	end
-	return item.SellValue / seconds
+	return item.SellValue / SellConfig.PET_SECONDS_OF_INCOME
 end
 
 local function ShownItems(): { Item }
@@ -341,7 +336,6 @@ local function BuildUI()
 	sellButton = footer:WaitForChild("Sell"):WaitForChild("TextButton") :: GuiButton
 
 	local tabs = sellFrame:WaitForChild("Tabs")
-	tabButtons[InventoryConfig.Categories.Eggs] = tabs:WaitForChild("Eggs") :: GuiButton
 	tabButtons[InventoryConfig.Categories.Pets] = tabs:WaitForChild("Pets") :: GuiButton
 
 	sortWeightButton.Activated:Connect(function()

@@ -90,17 +90,17 @@ AdminConfig.RESET_KICK_MESSAGE = "Your data was reset by an admin. Please rejoin
 -- trails, auras, unspent offline boosts) and the receipt list that stops a purchase paying twice.
 -- Nothing re-checks these against Roblox, so wiping them would lose them for good.
 AdminConfig.RESET_KEEP_KEYS = { "OwnedPasses", "ProcessedPurchaseIds", "OfflineBoostCredits" }
--- Largest scale Grant Animal / Grant Egg accept.
+-- Largest scale Grant Animal accepts.
 AdminConfig.MAX_GRANT_SCALE = 100
--- The Grant Egg / Grant Animal pickers list every egg and animal once per
--- mutation too, as "<name><this><mutation>" ids ("Chicken Egg|Gold"), so a
--- mutated one is picked from the same list.
+-- The Grant Animal picker lists every animal once per mutation too, as
+-- "<name><this><mutation>" ids ("Chicken|Gold"), so a mutated one is picked from
+-- the same list.
 AdminConfig.MUTATION_ID_SEPARATOR = "|"
 -- Announcements go through MessagingService (1 KB cap) and show on one line,
 -- so they're kept to this many characters.
 AdminConfig.MAX_ANNOUNCEMENT_LENGTH = 200
--- Seconds between refreshes of the Speed Boost's HUD countdown attributes.
-AdminConfig.SPEED_BOOST_SYNC_INTERVAL = 1
+-- Seconds between refreshes of the Power Boost's HUD countdown attributes.
+AdminConfig.POWER_BOOST_SYNC_INTERVAL = 1
 -- Kick screen for Shutdown when the message box is left blank.
 AdminConfig.DEFAULT_SHUTDOWN_MESSAGE = "The game is restarting for an update. Please rejoin!"
 

@@ -4,11 +4,11 @@
 	Moves a player's character home: onto their own base (the plot's
 	PlotSpawnLocations part, which is what PlotBaseSpawner pivots the base
 	model to), or the world SpawnLocation while the base isn't built.
-	PlotStart uses it to start players who finished the tutorial at their
-	base, and ZoneTrackerService to rescue someone who fell off the map.
+	PlotStart uses it to start players at their base, and FallRescueService to
+	rescue someone who fell off the map.
 
-	A treadmill lock re-pins its player every Heartbeat and would beat a plain
-	PivotTo, so it's released first.
+	A barbell lock re-pins its player every Heartbeat and would beat a
+	plain PivotTo, so it's released first.
 
 	Landing: the spot's facing is flattened to yaw (a pitched character CFrame
 	tips the humanoid), and the character is stood on whatever collidable floor
@@ -26,7 +26,7 @@ local TeleportConfig = require(ReplicatedStorage.Shared.Configs.TeleportConfig)
 --//Services
 local PlotAssignment = require(ServerScriptService.Server.Plot.PlotAssignment)
 local PlotBaseSpawner = require(ServerScriptService.Server.Plot.PlotBaseSpawner)
-local TreadmillService = require(ServerScriptService.Server.Plot.TreadmillService)
+local TrainingService = require(ServerScriptService.Server.Plot.TrainingService)
 
 local PlayerTeleportService = {}
 
@@ -105,7 +105,7 @@ function PlayerTeleportService.TeleportToCFrame(player: Player, target: CFrame):
 		return false
 	end
 
-	TreadmillService.ReleaseLock(player)
+	TrainingService.ReleaseLock(player)
 
 	-- StreamingEnabled: the ground there may not be on the player's client yet,
 	-- and the client simulates its own character, so it would fall through.

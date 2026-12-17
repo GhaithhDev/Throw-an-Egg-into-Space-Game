@@ -3,29 +3,27 @@
 
 	Drives Main.Frames.PlaytimeRewards: fills each tier card from
 	PlaytimeRewardsConfig, counts the session locally from the server's
-	PlaytimeSessionStartedAt, and flips cards between locked / ready / claimed
-	(a claimed card is covered by its ClaimedOverlay, RewardClaimedOverlay).
+	PlaytimeSessionStartedAt, and flips cards between locked / ready / claimed.
 	Opened from the HUD.LeftIcons.Playtime button registered with
 	PopupController. The button's label counts down to the next tier and reads
 	CLAIM! while one is claimable, and its Notice badge shows how many are.
 ]]
 
+--//Services
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 --//Configs
 local PlaytimeRewardsConfig = require(ReplicatedStorage.Shared.Configs.PlaytimeRewardsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
-local ZoneConfig = require(ReplicatedStorage.Shared.Configs.ZoneConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
-local UIRef = require(script.Parent.UIRef)
 local RewardClaimedOverlay = require(script.Parent.RewardClaimedOverlay)
+local UIRef = require(script.Parent.UIRef)
 local NoticeCount = require(script.Parent.NoticeCount)
 local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
-local ZoneController = require(script.Parent.Parent.Zones.ZoneController)
 
 local ICON_IMAGE = "rbxassetid://106702715360422"
 local STARTED_AT_KEY = "PlaytimeSessionStartedAt"
@@ -69,8 +67,8 @@ local notifiedReady: { [number]: boolean } = {}
 local autoOpenPending = false
 local claiming = false
 
--- The concrete egg / pet the server has already decided each area tier will
--- pay, by tier index. Cash / Speed tiers never appear here: they stay scaled
+-- The concrete pet the server has already decided each area tier will
+-- pay, by tier index. Cash / Power tiers never appear here: they stay scaled
 -- and are re-resolved from PlayerProgress on every refill.
 local rolledRewards: { [number]: PlaytimeRewardsConfig.PlaytimeReward } = {}
 -- Cards paint only once those rolls have landed, so one can never flash a
@@ -236,8 +234,7 @@ local function applyStatus()
 end
 
 -- Same gates as the daily rewards auto-open: never during the tutorial, and
--- never over another open panel. Also only in the Bases area, so it never
--- blurs the screen mid-climb or mid-steal.
+-- never over another open panel or a throw.
 local function tryAutoOpen()
 	if not autoOpenPending or not popupController then
 		return
@@ -249,13 +246,8 @@ local function tryAutoOpen()
 	if PlayerDataClient.Get("TutorialCompleted") ~= true then
 		return
 	end
-	if ZoneController.GetZone() ~= ZoneConfig.Zones.Bases then
+	if not popupController.IsFree() then
 		return
-	end
-	for otherFrame in popupController.restingPositions do
-		if otherFrame.Visible then
-			return
-		end
 	end
 	autoOpenPending = false
 	popupController.Open(frame)
@@ -279,7 +271,7 @@ local function refreshStatus()
 		local tier = PlaytimeRewardsConfig.Tiers[entry.Tier]
 		if tier and entry.Name then
 			rolledRewards[entry.Tier] = {
-				Type = if tier.Reward.Type == "AreaPet" then "Pet" else "Egg",
+				Type = "Pet",
 				Name = entry.Name,
 			}
 		end
@@ -305,7 +297,7 @@ local function onClaimPressed(tierIndex: number)
 	refreshStatus()
 end
 
--- Cash / Speed tiers show what they'd pay right now, so cards are refilled
+-- Cash / Power tiers show what they'd pay right now, so cards are refilled
 -- whenever the published PlayerProgress changes. The area tiers are fixed for
 -- the session by then - rewardForTier hands back the server's roll.
 local function fillCard(card: Frame, tierIndex: number, progress: PlayerProgress.Progress)

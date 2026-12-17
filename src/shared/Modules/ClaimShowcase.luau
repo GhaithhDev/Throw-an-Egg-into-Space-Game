@@ -2,13 +2,12 @@
 	ClaimShowcase
 
 	Server-side entry point for the row of cards ClaimShowcaseController pops up
-	over the hotbar whenever a player gets cash, speed, an egg or an animal.
+	over the hotbar whenever a player gets cash, Power or an animal.
 
 	Most sources need no call of their own, because the grant primitives fire it:
-	CurrencyService.Add (cash), InventoryService.GrantEggWithId / GrantEggAfter
-	(eggs) and InventoryService.GrantAnimal (animals). Speed has no such
-	primitive, so each speed grant calls Speed here itself - a new speed reward
-	has to as well. Passive income (CurrencyService's Tick) and treadmill speed
+	CurrencyService.Add (cash) and InventoryService.GrantAnimal (animals). Power has no such
+	primitive, so each Power grant calls Power here itself - a new Power reward
+	has to as well. Passive income (CurrencyService's Tick) and barbell Power
 	go around all of this on purpose: a card a second would bury the real ones.
 
 	Lives in src/shared/Modules for the same reason Notify does: it's the folder
@@ -39,14 +38,10 @@ function ClaimShowcase.Cash(player: Player, amount: number)
 	end
 end
 
-function ClaimShowcase.Speed(player: Player, amount: number)
+function ClaimShowcase.Power(player: Player, amount: number)
 	if amount > 0 then
-		Fire(player, ClaimShowcaseConfig.Kinds.Speed, amount)
+		Fire(player, ClaimShowcaseConfig.Kinds.Power, amount)
 	end
-end
-
-function ClaimShowcase.Egg(player: Player, eggName: string, mutation: string?)
-	Fire(player, ClaimShowcaseConfig.Kinds.Egg, eggName, mutation)
 end
 
 function ClaimShowcase.Animal(player: Player, animalName: string, mutation: string?)

@@ -1,11 +1,11 @@
 --[[
 	PacksService
 
-	Sells the Shop's one-shot Money and Speed packs (Shop.ScrollingFrame's
-	PurchaseMoneyFrame / PurchaseSpeedFrame). Both sections are structurally
+	Sells the Shop's one-shot Money and Power packs (Shop.ScrollingFrame's
+	PurchaseMoneyFrame / PurchasePowerFrame). Both sections are structurally
 	identical, so one service drives both off PacksConfig, whose lists are
-	positionally matched to MonetizationConfig.DevProducts.MoneyPack/SpeedPack
-	the same way SpeedBoostConfig matches DevProducts.SpeedBoost.
+	positionally matched to MonetizationConfig.DevProducts.MoneyPack/PowerPack
+	the same way PowerBoostConfig matches DevProducts.PowerBoost.
 
 	The client only ever sends a section name and an index - the granted amount
 	is worked out server-side at fulfilment (PacksConfig.GetAmount against the
@@ -28,29 +28,27 @@ local MonetizationService = require(ServerScriptService.Server.Monetization.Mone
 local PacksService = {}
 
 -- Injected in Start() from the Services table rather than require()d directly,
--- the same way IndexService takes both of these - avoids a require cycle.
+-- the same way IndexService takes them - avoids a require cycle.
 local CurrencyService
 local RewardsService
-local TreadmillService
 
 local function grantMoneyPack(player: Player, amount: number)
 	CurrencyService.Add(player, amount)
 end
 
-local function grantSpeedPack(player: Player, amount: number)
-	DataManager.Add(player, "Speed", amount)
-	TreadmillService.ApplySpeed(player)
-	ClaimShowcase.Speed(player, amount)
+local function grantPowerPack(player: Player, amount: number)
+	DataManager.Add(player, "Power", amount)
+	ClaimShowcase.Power(player, amount)
 end
 
 local SECTIONS = {
 	Money = { Entries = PacksConfig.Money, ProductsKey = "MoneyPack", Grant = grantMoneyPack, Unit = "Cash" },
-	Speed = { Entries = PacksConfig.Speed, ProductsKey = "SpeedPack", Grant = grantSpeedPack, Unit = "Speed" },
+	Power = { Entries = PacksConfig.Power, ProductsKey = "PowerPack", Grant = grantPowerPack, Unit = "Power" },
 }
 
--- Pays pack `index` of `packType` ("Money" / "Speed") at this player's own
+-- Pays pack `index` of `packType` ("Money" / "Power") at this player's own
 -- progress, with no toast, and returns what it paid and its unit ("Cash" /
--- "Speed"). Shared by purchases and shop gifts (ShopGiftService).
+-- "Power"). Shared by purchases and shop gifts (ShopGiftService).
 function PacksService.Grant(player: Player, packType: string, index: number): (number, string)
 	local section = SECTIONS[packType]
 	local amount = PacksConfig.GetAmount(packType, index, RewardsService.GetProgress(player)) or 0
@@ -84,7 +82,6 @@ end
 function PacksService.Start(Services)
 	CurrencyService = Services.CurrencyService
 	RewardsService = Services.RewardsService
-	TreadmillService = Services.TreadmillService
 
 	for packType, section in SECTIONS do
 		local products = MonetizationConfig.DevProducts[section.ProductsKey]

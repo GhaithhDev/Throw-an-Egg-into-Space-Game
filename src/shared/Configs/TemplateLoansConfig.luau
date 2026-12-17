@@ -4,10 +4,9 @@
 
 	The animal and egg templates live in ServerStorage.ServerAssets, so no
 	client loads all of them. When a client needs one to show (the placement
-	ghost, the fuse reveal), it asks TemplateLoansService, which copies that
+	ghost, the thrown eggs, the hatched animal, the fuse reveal), it asks TemplateLoansService, which copies that
 	one model into a folder in the player's PlayerGui. Only that player gets
-	the copy, and it stays there for the rest of their session, so asking for
-	it again costs nothing.
+	the copy, and it stays there, so asking for it again costs nothing.
 ]]
 
 local TemplateLoansConfig = {}
@@ -22,13 +21,15 @@ TemplateLoansConfig.AWAIT_TIMEOUT = 5
 -- Longest animal or egg name the server will look up, in characters.
 TemplateLoansConfig.MAX_NAME_LENGTH = 64
 
--- Most different models one player can borrow in a session. Normal play only
--- borrows what the player places or fuses; this stops a client from pulling
--- the whole catalogue (about 580 models) down at once.
+-- Most models one player holds at a time, so a long session (or a client asking
+-- for the whole catalogue of about 580) doesn't fill their memory. Past this, the
+-- oldest animal copy is dropped; it's lent again if it's needed.
 TemplateLoansConfig.MAX_LOANS_PER_PLAYER = 120
 
--- Most requests per player per second; more than that are refused.
-TemplateLoansConfig.MAX_REQUESTS_PER_SECOND = 10
+-- Most requests per player per second; more than that are refused. Joining asks
+-- for every area's egg at once (ThrowProps.LoadEggs), so keep it well over the
+-- number of areas.
+TemplateLoansConfig.MAX_REQUESTS_PER_SECOND = 40
 
 -- What can be asked for: the ServerStorage.ServerAssets folder each kind is read from.
 TemplateLoansConfig.Kinds = {

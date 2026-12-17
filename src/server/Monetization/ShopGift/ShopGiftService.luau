@@ -9,7 +9,7 @@
 	saves who it's for on the buyer's profile (PendingShopGift) and prompts
 	that gift's own developer product (MonetizationConfig.DevProducts.Gifts).
 	The receipt delivers it by the item's Kind: a pass is granted, a Cash or
-	Speed pack pays at the recipient's own progress (PacksService.Grant). Both players get a toast, and
+	Power pack pays at the recipient's own progress (PacksService.Grant). Both players get a toast, and
 	the recipient's profile save is confirmed before the receipt is settled.
 	A pass nobody can take any more (the recipient got it meanwhile and so had
 	the buyer) becomes the item's FallbackPack of cash for the recipient, so a

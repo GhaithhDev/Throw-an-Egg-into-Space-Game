@@ -7,10 +7,14 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local UFOEventConfig = require(ReplicatedStorage.Shared.Configs.Events.UFOEventConfig)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local PopupController = require(script.Parent.Parent.UI.PopupController)
 
 local LocalPlayer = Players.LocalPlayer
 
 local UFOEventController = {}
+
+-- The key panels and throws are blocked under while a ship holds the player.
+local BLOCK_HOLD = "UFO"
 
 type Session = { cancelled: boolean, rootPart: BasePart?, wasAnchored: boolean? }
 
@@ -29,6 +33,7 @@ local function endSession(session: Session)
 	end
 	if currentSession == session then
 		currentSession = nil
+		PopupController.SetBlocked(BLOCK_HOLD, false)
 	end
 end
 
@@ -66,6 +71,8 @@ local function liftCharacter(character: Model, targetPosition: Vector3)
 		wasAnchored = rootPart and rootPart.Anchored,
 	}
 	currentSession = session
+	PopupController.CloseCurrent()
+	PopupController.SetBlocked(BLOCK_HOLD, true)
 
 	-- Anchored for the whole sequence, not just while a tween is actively
 	-- driving it - otherwise gravity takes over during the gap between the
@@ -107,13 +114,6 @@ end
 -- EventsController lifecycle
 ------------------------------------------------------------------------
 
--- Whether this client is mid-abduction (lifted, held or being lowered). The Speed
--- reward lands while this is true, which is how SpeedCollect tells it apart from
--- other Speed gains.
-function UFOEventController.IsAbducting(): boolean
-	return currentSession ~= nil
-end
-
 function UFOEventController.StartEvent(_eventData) end
 
 function UFOEventController.UpdateEvent(_secondsLeft: number) end
@@ -122,11 +122,22 @@ function UFOEventController.UpdateEvent(_secondsLeft: number) end
 -- has its target and the server's reward doesn't depend on the event.
 function UFOEventController.StopEvent() end
 
+-- Whether this client is mid-abduction (lifted, held or being lowered). The Power
+-- reward lands while this is true, which is how PowerCollect tells it apart from
+-- other Power gains.
+function UFOEventController.IsAbducting(): boolean
+	return currentSession ~= nil
+end
+
 function UFOEventController.Start()
 	Net:Connect(RemoteConfig.Events.AbductionStarted.Name, function(targetPosition: Vector3)
 		local character = LocalPlayer.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if not character or not humanoid then return end
+		-- Something else is holding the player still (aiming a throw, which the
+		-- server can't see): the reward still lands, without the lift.
+		local rootPart = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if rootPart and rootPart.Anchored then return end
 
 		liftCharacter(character, targetPosition)
 	end)

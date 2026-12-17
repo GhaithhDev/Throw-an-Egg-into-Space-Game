@@ -3,7 +3,7 @@
 
 	Drives Main.Frames.Rebirth (opened from the HUD's Rebirth icon through
 	PopupController's ToggleButton): a bar filling toward the next rebirth's
-	Speed requirement, the treadmill multiplier it grants, and a REBIRTH button
+	Power requirement, the barbell multiplier it grants, and a REBIRTH button
 	that turns green once the requirement is met. The HUD icon's "!" shows
 	whenever a rebirth is ready, and HUD.Stats.Rebirth shows the rebirth count.
 	RebirthService does the validating and resetting.
@@ -40,7 +40,7 @@ local redStyles: { Instance }
 local notice: GuiObject
 local statLabel: TextLabel
 
-local speed = 0
+local power = 0
 local rebirths = 0
 local requesting = false
 
@@ -88,7 +88,7 @@ local function refresh()
 
 	if not nextTier then
 		setProgress(1, "MAX")
-		beforeLabel.Text = ` x{current} Speed`
+		beforeLabel.Text = ` x{current} Power`
 		afterLabel.Text = " MAX"
 		buttonText.Text = "MAXED"
 		setButtonReady(false)
@@ -96,11 +96,11 @@ local function refresh()
 		return
 	end
 
-	local required = nextTier.SpeedRequired
-	local ready = speed >= required
-	setProgress(speed / required, `{NumberFormat.Format(math.min(speed, required))} / {NumberFormat.Format(required)}`)
-	beforeLabel.Text = ` x{current} Speed`
-	afterLabel.Text = ` x{nextTier.Multiplier} Speed`
+	local required = nextTier.PowerRequired
+	local ready = power >= required
+	setProgress(power / required, `{NumberFormat.Format(math.min(power, required))} / {NumberFormat.Format(required)}`)
+	beforeLabel.Text = ` x{current} Power`
+	afterLabel.Text = ` x{nextTier.Multiplier} Power`
 	buttonText.Text = "REBIRTH"
 	setButtonReady(ready)
 	notice.Visible = ready
@@ -147,8 +147,8 @@ function RebirthController.Start()
 
 	button.Activated:Connect(requestRebirth)
 
-	PlayerDataClient.Observe("Speed", function(value)
-		speed = value or 0
+	PlayerDataClient.Observe("Power", function(value)
+		power = value or 0
 		refresh()
 	end)
 	PlayerDataClient.Observe("Rebirths", function(value)

@@ -8,8 +8,9 @@
 
 	The "active" section is that first unfinished one. Whenever it changes, the
 	section's activation hook runs once: the shop steps hand the player exactly the cash
-	their next purchase costs, and a step with nothing left to do (every trail owned,
-	reward on cooldown) completes itself so the tutorial can't stall.
+	their next purchase costs (once per player ever, saved in TutorialCashGiven; a step
+	already paid in an earlier session completes itself), and a step with nothing left to do (every trail
+	owned, reward on cooldown) completes itself so the tutorial can't stall.
 	Hooks that need other services take them from the Services table in Start rather
 	than require()ing them - most of those services require this one for CompleteSection.
 ]]
@@ -90,8 +91,19 @@ end
 -- Activation hooks
 ------------------------------------------------------------------------
 
-local function GrantCash(player: Player, cost: number?, purpose: string)
-	if not cost or cost <= 0 then
+-- Pays a shop step's cost once per player ever: progress is in memory, so
+-- rejoining restarts the steps, and the saved CASH_GIVEN_KEY set stops each
+-- rejoin paying for the next, pricier item.
+local CASH_GIVEN_KEY = "TutorialCashGiven"
+local function AlreadyPaid(player: Player, section: string): boolean
+	return Manager.Owns(player, CASH_GIVEN_KEY, section) == true
+end
+
+local function GrantCash(player: Player, section: string, cost: number?, purpose: string)
+	if not cost or cost <= 0 or AlreadyPaid(player, section) then
+		return
+	end
+	if not Manager.SetOwned(player, CASH_GIVEN_KEY, section, true) then
 		return
 	end
 	CurrencyService.Add(player, cost)
@@ -103,11 +115,11 @@ end
 local sectionActivated: { [string]: (Player) -> () } = {
 	BuyTrail = function(player)
 		local trailId, cost = TrailsAndAurasService.GetCheapestUnowned(player, "Trail")
-		if not trailId then
+		if not trailId or AlreadyPaid(player, "BuyTrail") then
 			TutorialService.CompleteSection(player, "BuyTrail")
 			return
 		end
-		GrantCash(player, cost, "a new trail")
+		GrantCash(player, "BuyTrail", cost, "a new trail")
 	end,
 	DailyReward = function(player)
 		if not DailyRewardsService.CanClaim(player) then

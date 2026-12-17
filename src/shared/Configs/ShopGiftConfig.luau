@@ -10,7 +10,7 @@
 
 	  Pass       grants MonetizationConfig.GamePasses[Category][PassId]; can't be
 	             sent to someone who owns it already
-	  Pack       pays PacksConfig[Section][Index] (Money or Speed) at the
+	  Pack       pays PacksConfig[Section][Index] (Money or Power) at the
 	             recipient's own progress
 
 	To make a new shop item giftable: add an entry here, its product id under
@@ -26,7 +26,7 @@ export type Item = {
 	Name: string,
 	Category: string?,
 	PassId: string?,
-	Section: string?, -- Pack only: "Money" / "Speed"
+	Section: string?, -- Pack only: "Money" / "Power"
 	Index: number?,
 	-- Pass only: the money pack (PacksConfig index) its recipient gets instead
 	-- if, when it lands, they and the buyer both own the pass already.
@@ -37,16 +37,16 @@ local ShopGiftConfig = {}
 
 ShopGiftConfig.Items = {
 	Money2x = { Kind = "Pass", Name = "2x Money", Category = "Boosts", PassId = "Money2x", FallbackPack = 5 },
-	HatchSpeed2x = { Kind = "Pass", Name = "2x Hatch Speed", Category = "Boosts", PassId = "HatchSpeed2x", FallbackPack = 5 },
+	Power2x = { Kind = "Pass", Name = "2x Power", Category = "Boosts", PassId = "Power2x", FallbackPack = 5 },
 } :: { [string]: Item }
 
--- The gift id of a pack tile: MoneyPack1, SpeedPack3...
+-- The gift id of a pack tile: MoneyPack1, PowerPack3...
 function ShopGiftConfig.PackId(section: string, index: number): string
 	return `{section}Pack{index}`
 end
 
 -- One per pack, in PacksConfig order.
-for _, section in { { Key = "Money", Name = "Cash Pack" }, { Key = "Speed", Name = "Speed Pack" } } do
+for _, section in { { Key = "Money", Name = "Cash Pack" }, { Key = "Power", Name = "Power Pack" } } do
 	for index in (PacksConfig :: any)[section.Key] do
 		ShopGiftConfig.Items[ShopGiftConfig.PackId(section.Key, index)] = { Kind = "Pack", Name = section.Name, Section = section.Key, Index = index }
 	end

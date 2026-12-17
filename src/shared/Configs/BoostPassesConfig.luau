@@ -8,9 +8,9 @@ export type BoostPass = {
 -- must match the MonetizationConfig.GamePasses.Boosts key exactly; FrameName is
 -- the tile's child name under Shop.ScrollingFrame.GamepassesFrame.Background.
 --
--- Shared by ShopController (tile wiring), CurrencyService (Money2x on passive
--- income) and GrowingEggsService (HatchSpeed2x on egg GrowTime) so the
--- multiplier is defined once.
+-- Shared by ShopController (tile wiring), AnimalsService (Money2x on passive
+-- income) and TrainingService (Power2x on training gains) so the multiplier is
+-- defined once.
 return {
 	Money2x = {
 		PassId = "Money2x",
@@ -18,9 +18,9 @@ return {
 		Multiplier = 2,
 	},
 
-	HatchSpeed2x = {
-		PassId = "HatchSpeed2x",
-		FrameName = "2xHatchSpeed",
+	Power2x = {
+		PassId = "Power2x",
+		FrameName = "2xPower",
 		Multiplier = 2,
 	},
 } :: { [string]: BoostPass }

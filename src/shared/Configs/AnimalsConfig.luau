@@ -1,18 +1,24 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
+local AreasConfig = require(ReplicatedStorage.Shared.Configs.AreasConfig)
 
 local AnimalsConfig = {}
 
--- Image is the animal's card icon (index, inventory, fuse, showcase cards).
--- MutationImages (optional) holds the icon per mutation name; a mutation
--- without one falls back to Image. Read both through GetAnimalImage.
+-- Per animal:
+--   MoneyPerSecond      Cash/s at a scale roll of 1 (see GetSizeMoneyMultiplier
+--                       in AnimalsService for how size scales it)
+--   Rarity              which rarity-specific card/stat template it uses
+--   BaseScale           Model:ScaleTo factor at a scale roll of 1
+--   Image               its icon (Index, inventory, popups)
+-- The area an animal lives in, and how often it spawns there, come from
+-- AreasConfig.Areas. Its model is ServerStorage.ServerAssets.Animals.<name>; it hatches
+-- from its area's egg (AreasConfig.Eggs).
 AnimalsConfig.Pets = {
-
-	--GreenFields
+	-- GreenFields
 	Chicken = {
 		MoneyPerSecond = 10,
-		HatchesFrom = "Chicken Egg",
+		Rarity = "Common",
+		BaseScale = 0.2790,
 		Image = "rbxassetid://87325198896135",
 		MutationImages = {
 			Gold = "rbxassetid://139337488776675",
@@ -22,7 +28,8 @@ AnimalsConfig.Pets = {
 	},
 	["Pipi Avocado"] = {
 		MoneyPerSecond = 25,
-		HatchesFrom = "Pipi Avocado Egg",
+		Rarity = "Common",
+		BaseScale = 0.7656,
 		Image = "rbxassetid://102577179201630",
 		MutationImages = {
 			Gold = "rbxassetid://86983065932982",
@@ -32,7 +39,8 @@ AnimalsConfig.Pets = {
 	},
 	["Pipi Kiwi"] = {
 		MoneyPerSecond = 50,
-		HatchesFrom = "Pipi Kiwi Egg",
+		Rarity = "Common",
+		BaseScale = 0.5386,
 		Image = "rbxassetid://103228762850539",
 		MutationImages = {
 			Gold = "rbxassetid://128381205890270",
@@ -40,9 +48,10 @@ AnimalsConfig.Pets = {
 			Rainbow = "rbxassetid://131833041116305",
 		},
 	},
-	["CapyBara"] = {
+	CapyBara = {
 		MoneyPerSecond = 75,
-		HatchesFrom = "CapyBara Egg",
+		Rarity = "UnCommon",
+		BaseScale = 0.8712,
 		Image = "rbxassetid://88006449559002",
 		MutationImages = {
 			Gold = "rbxassetid://70369984301491",
@@ -50,9 +59,10 @@ AnimalsConfig.Pets = {
 			Rainbow = "rbxassetid://103809663119747",
 		},
 	},
-	["Raccoon"] = {
+	Raccoon = {
 		MoneyPerSecond = 100,
-		HatchesFrom = "Raccoon Egg",
+		Rarity = "UnCommon",
+		BaseScale = 0.7592,
 		Image = "rbxassetid://119216709665047",
 		MutationImages = {
 			Gold = "rbxassetid://101110011347009",
@@ -60,9 +70,10 @@ AnimalsConfig.Pets = {
 			Rainbow = "rbxassetid://100739795564028",
 		},
 	},
-	["Wolf"] = {
+	Wolf = {
 		MoneyPerSecond = 150,
-		HatchesFrom = "Wolf Egg",
+		Rarity = "Rare",
+		BaseScale = 0.8861,
 		Image = "rbxassetid://84573741346069",
 		MutationImages = {
 			Gold = "rbxassetid://86319154015416",
@@ -71,10 +82,11 @@ AnimalsConfig.Pets = {
 		},
 	},
 
-	--WetLands
+	-- WetLands
 	Goose = {
 		MoneyPerSecond = 75,
-		HatchesFrom = "Goose Egg",
+		Rarity = "Rare",
+		BaseScale = 0.3999,
 		Image = "rbxassetid://81538692660376",
 		MutationImages = {
 			Gold = "rbxassetid://120637941021186",
@@ -84,7 +96,8 @@ AnimalsConfig.Pets = {
 	},
 	["Bombardino Crocodilo"] = {
 		MoneyPerSecond = 100,
-		HatchesFrom = "Bombardino Crocodilo Egg",
+		Rarity = "Rare",
+		BaseScale = 0.6701,
 		Image = "rbxassetid://115836725179101",
 		MutationImages = {
 			Gold = "rbxassetid://108989359350798",
@@ -94,7 +107,8 @@ AnimalsConfig.Pets = {
 	},
 	["Bombombini Gusini"] = {
 		MoneyPerSecond = 130,
-		HatchesFrom = "Bombombini Gusini Egg",
+		Rarity = "Rare",
+		BaseScale = 0.5853,
 		Image = "rbxassetid://105070264203710",
 		MutationImages = {
 			Gold = "rbxassetid://129283670422544",
@@ -104,7 +118,8 @@ AnimalsConfig.Pets = {
 	},
 	["Ruota Rana"] = {
 		MoneyPerSecond = 160,
-		HatchesFrom = "Ruota Rana Egg",
+		Rarity = "Epic",
+		BaseScale = 0.7971,
 		Image = "rbxassetid://112804643962007",
 		MutationImages = {
 			Gold = "rbxassetid://101051091492977",
@@ -112,9 +127,10 @@ AnimalsConfig.Pets = {
 			Rainbow = "rbxassetid://104611189842546",
 		},
 	},
-	["Turtle"] = {
+	Turtle = {
 		MoneyPerSecond = 200,
-		HatchesFrom = "Turtle Egg",
+		Rarity = "Epic",
+		BaseScale = 0.4738,
 		Image = "rbxassetid://77896801689258",
 		MutationImages = {
 			Gold = "rbxassetid://135549868392938",
@@ -122,9 +138,10 @@ AnimalsConfig.Pets = {
 			Rainbow = "rbxassetid://125882204595951",
 		},
 	},
-	["Frog"] = {
+	Frog = {
 		MoneyPerSecond = 300,
-		HatchesFrom = "Frog Egg",
+		Rarity = "Legendary",
+		BaseScale = 0.5336,
 		Image = "rbxassetid://102958959746423",
 		MutationImages = {
 			Gold = "rbxassetid://96951303397932",
@@ -133,10 +150,11 @@ AnimalsConfig.Pets = {
 		},
 	},
 
-	--SandLands
+	-- SandLands
 	Camel = {
 		MoneyPerSecond = 200,
-		HatchesFrom = "Camel Egg",
+		Rarity = "Epic",
+		BaseScale = 0.3661,
 		Image = "rbxassetid://127213290198795",
 		MutationImages = {
 			Gold = "rbxassetid://83108233985461",
@@ -146,7 +164,8 @@ AnimalsConfig.Pets = {
 	},
 	Elephant = {
 		MoneyPerSecond = 300,
-		HatchesFrom = "Elephant Egg",
+		Rarity = "Legendary",
+		BaseScale = 0.3291,
 		Image = "rbxassetid://91926676744621",
 		MutationImages = {
 			Gold = "rbxassetid://113671449087773",
@@ -154,10 +173,10 @@ AnimalsConfig.Pets = {
 			Rainbow = "rbxassetid://103473899766892",
 		},
 	},
-
 	["Fragilo Camilo"] = {
 		MoneyPerSecond = 400,
-		HatchesFrom = "Fragilo Camilo Egg",
+		Rarity = "Legendary",
+		BaseScale = 0.5967,
 		Image = "rbxassetid://128948529659427",
 		MutationImages = {
 			Gold = "rbxassetid://89660179831599",
@@ -165,9 +184,10 @@ AnimalsConfig.Pets = {
 			Rainbow = "rbxassetid://84963106073366",
 		},
 	},
-	["Spider"] = {
+	Spider = {
 		MoneyPerSecond = 500,
-		HatchesFrom = "Spider Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.5163,
 		Image = "rbxassetid://111495451652785",
 		MutationImages = {
 			Gold = "rbxassetid://74167498134726",
@@ -177,7 +197,8 @@ AnimalsConfig.Pets = {
 	},
 	["Lirili Larila"] = {
 		MoneyPerSecond = 600,
-		HatchesFrom = "Lirili Larila Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.4834,
 		Image = "rbxassetid://94784182967894",
 		MutationImages = {
 			Gold = "rbxassetid://124897292628871",
@@ -186,8 +207,9 @@ AnimalsConfig.Pets = {
 		},
 	},
 	Scorpion = {
-		MoneyPerSecond = 1_000,
-		HatchesFrom = "Scorpion Egg",
+		MoneyPerSecond = 1000,
+		Rarity = "Cosmic",
+		BaseScale = 0.4245,
 		Image = "rbxassetid://117538563028814",
 		MutationImages = {
 			Gold = "rbxassetid://111168314394543",
@@ -196,20 +218,11 @@ AnimalsConfig.Pets = {
 		},
 	},
 
-	--WildWoods
-	Tiger = {
-		MoneyPerSecond = 20_000,
-		HatchesFrom = "Tiger Egg",
-		Image = "rbxassetid://111085165570615",
-		MutationImages = {
-			Gold = "rbxassetid://123310142706507",
-			Diamond = "rbxassetid://128625978838417",
-			Rainbow = "rbxassetid://106459400459582",
-		},
-	},
+	-- WildWoods
 	["Orangutini Ananasini"] = {
 		MoneyPerSecond = 1250,
-		HatchesFrom = "Orangutini Ananasini Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.6809,
 		Image = "rbxassetid://109207281389294",
 		MutationImages = {
 			Gold = "rbxassetid://101327662005837",
@@ -219,7 +232,8 @@ AnimalsConfig.Pets = {
 	},
 	["Udin Din Din Dun"] = {
 		MoneyPerSecond = 1500,
-		HatchesFrom = "Udin Din Din Dun Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.6424,
 		Image = "rbxassetid://93280175698088",
 		MutationImages = {
 			Gold = "rbxassetid://99012655717420",
@@ -229,7 +243,8 @@ AnimalsConfig.Pets = {
 	},
 	["Pandaccini Bananini"] = {
 		MoneyPerSecond = 2000,
-		HatchesFrom = "Pandaccini Bananini Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.6482,
 		Image = "rbxassetid://85092789495495",
 		MutationImages = {
 			Gold = "rbxassetid://72139922097253",
@@ -239,7 +254,8 @@ AnimalsConfig.Pets = {
 	},
 	["Chimpanzini Bananini"] = {
 		MoneyPerSecond = 2500,
-		HatchesFrom = "Chimpanzini Bananini Egg",
+		Rarity = "Cosmic",
+		BaseScale = 0.4148,
 		Image = "rbxassetid://76826047905691",
 		MutationImages = {
 			Gold = "rbxassetid://115770608845437",
@@ -249,7 +265,8 @@ AnimalsConfig.Pets = {
 	},
 	["Big Foot"] = {
 		MoneyPerSecond = 3000,
-		HatchesFrom = "Big Foot Egg",
+		Rarity = "Cosmic",
+		BaseScale = 0.3839,
 		Image = "rbxassetid://129733658519141",
 		MutationImages = {
 			Gold = "rbxassetid://107748101317501",
@@ -257,21 +274,23 @@ AnimalsConfig.Pets = {
 			Rainbow = "rbxassetid://123791830199701",
 		},
 	},
-
-	--FrozenLands
-	Yeti = {
-		MoneyPerSecond = 35_000,
-		HatchesFrom = "Yeti Egg",
-		Image = "rbxassetid://75449331235760",
+	Tiger = {
+		MoneyPerSecond = 20_000,
+		Rarity = "Secret",
+		BaseScale = 0.4774,
+		Image = "rbxassetid://111085165570615",
 		MutationImages = {
-			Gold = "rbxassetid://79485907452616",
-			Diamond = "rbxassetid://81807276395844",
-			Rainbow = "rbxassetid://101812435913844",
+			Gold = "rbxassetid://123310142706507",
+			Diamond = "rbxassetid://128625978838417",
+			Rainbow = "rbxassetid://106459400459582",
 		},
 	},
+
+	-- FrozenLands
 	["Frozen Tiger"] = {
 		MoneyPerSecond = 5000,
-		HatchesFrom = "Frozen Tiger Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.4774,
 		Image = "rbxassetid://70894284061600",
 		MutationImages = {
 			Gold = "rbxassetid://70571612977909",
@@ -281,7 +300,8 @@ AnimalsConfig.Pets = {
 	},
 	["Polar Bear"] = {
 		MoneyPerSecond = 6000,
-		HatchesFrom = "Polar Bear Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.3172,
 		Image = "rbxassetid://124354704471847",
 		MutationImages = {
 			Gold = "rbxassetid://116261307375472",
@@ -289,9 +309,10 @@ AnimalsConfig.Pets = {
 			Rainbow = "rbxassetid://124269432908319",
 		},
 	},
-	["Penguin"] = {
+	Penguin = {
 		MoneyPerSecond = 7000,
-		HatchesFrom = "Penguin Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.4919,
 		Image = "rbxassetid://86774216290309",
 		MutationImages = {
 			Gold = "rbxassetid://131097127974155",
@@ -301,7 +322,8 @@ AnimalsConfig.Pets = {
 	},
 	["Frozen Scorpion"] = {
 		MoneyPerSecond = 7500,
-		HatchesFrom = "Frozen Scorpion Egg",
+		Rarity = "Cosmic",
+		BaseScale = 0.4245,
 		Image = "rbxassetid://124159064004322",
 		MutationImages = {
 			Gold = "rbxassetid://113119208446627",
@@ -309,9 +331,10 @@ AnimalsConfig.Pets = {
 			Rainbow = "rbxassetid://106988482615545",
 		},
 	},
-	["Mammoth"] = {
+	Mammoth = {
 		MoneyPerSecond = 8000,
-		HatchesFrom = "Mammoth Egg",
+		Rarity = "Cosmic",
+		BaseScale = 0.2453,
 		Image = "rbxassetid://100738251651463",
 		MutationImages = {
 			Gold = "rbxassetid://118644254222769",
@@ -319,11 +342,23 @@ AnimalsConfig.Pets = {
 			Rainbow = "rbxassetid://86000680830181",
 		},
 	},
+	Yeti = {
+		MoneyPerSecond = 35_000,
+		Rarity = "Secret",
+		BaseScale = 0.3839,
+		Image = "rbxassetid://75449331235760",
+		MutationImages = {
+			Gold = "rbxassetid://79485907452616",
+			Diamond = "rbxassetid://81807276395844",
+			Rainbow = "rbxassetid://101812435913844",
+		},
+	},
 
-	--LavaLands
+	-- LavaLands
 	["Lava Frog"] = {
 		MoneyPerSecond = 12_000,
-		HatchesFrom = "Lava Frog Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.5336,
 		Image = "rbxassetid://106082372447894",
 		MutationImages = {
 			Gold = "rbxassetid://114851219311086",
@@ -333,7 +368,8 @@ AnimalsConfig.Pets = {
 	},
 	["Lava Tiger"] = {
 		MoneyPerSecond = 14_000,
-		HatchesFrom = "Lava Tiger Egg",
+		Rarity = "Cosmic",
+		BaseScale = 0.4774,
 		Image = "rbxassetid://121834196012808",
 		MutationImages = {
 			Gold = "rbxassetid://76392991359878",
@@ -343,7 +379,8 @@ AnimalsConfig.Pets = {
 	},
 	["Lava Spider"] = {
 		MoneyPerSecond = 17_000,
-		HatchesFrom = "Lava Spider Egg",
+		Rarity = "Cosmic",
+		BaseScale = 0.5163,
 		Image = "rbxassetid://73327777476447",
 		MutationImages = {
 			Gold = "rbxassetid://99483310800420",
@@ -353,7 +390,8 @@ AnimalsConfig.Pets = {
 	},
 	["Lava Scorpion"] = {
 		MoneyPerSecond = 21_000,
-		HatchesFrom = "Lava Scorpion Egg",
+		Rarity = "Cosmic",
+		BaseScale = 0.4245,
 		Image = "rbxassetid://98685978669592",
 		MutationImages = {
 			Gold = "rbxassetid://132440312742547",
@@ -363,7 +401,8 @@ AnimalsConfig.Pets = {
 	},
 	["Lava Mammoth"] = {
 		MoneyPerSecond = 25_000,
-		HatchesFrom = "Lava Mammoth Egg",
+		Rarity = "Cosmic",
+		BaseScale = 0.2453,
 		Image = "rbxassetid://101969369048339",
 		MutationImages = {
 			Gold = "rbxassetid://71837632573868",
@@ -373,7 +412,8 @@ AnimalsConfig.Pets = {
 	},
 	["Lava Turtle"] = {
 		MoneyPerSecond = 50_000,
-		HatchesFrom = "Lava Turtle Egg",
+		Rarity = "Secret",
+		BaseScale = 0.3786,
 		Image = "rbxassetid://72397733862272",
 		MutationImages = {
 			Gold = "rbxassetid://120169492028637",
@@ -382,10 +422,11 @@ AnimalsConfig.Pets = {
 		},
 	},
 
-	--OceanDepths 
-	["PufferFish"] = {
+	-- OceanDepths
+	PufferFish = {
 		MoneyPerSecond = 32_000,
-		HatchesFrom = "PufferFish Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.6814,
 		Image = "rbxassetid://94909889668550",
 		MutationImages = {
 			Gold = "rbxassetid://113575148344699",
@@ -395,7 +436,8 @@ AnimalsConfig.Pets = {
 	},
 	["Trippi Troppie"] = {
 		MoneyPerSecond = 37_000,
-		HatchesFrom = "Trippi Troppie Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.4931,
 		Image = "rbxassetid://124864347129779",
 		MutationImages = {
 			Gold = "rbxassetid://70449628268858",
@@ -405,7 +447,8 @@ AnimalsConfig.Pets = {
 	},
 	["Bananita Dolphinita"] = {
 		MoneyPerSecond = 44_000,
-		HatchesFrom = "Bananita Dolphinita Egg",
+		Rarity = "Cosmic",
+		BaseScale = 0.7537,
 		Image = "rbxassetid://70399528718018",
 		MutationImages = {
 			Gold = "rbxassetid://119324876709432",
@@ -415,7 +458,8 @@ AnimalsConfig.Pets = {
 	},
 	["Tralalero Tralala"] = {
 		MoneyPerSecond = 55_000,
-		HatchesFrom = "Tralalero Tralala Egg",
+		Rarity = "Cosmic",
+		BaseScale = 0.5119,
 		Image = "rbxassetid://87027622531974",
 		MutationImages = {
 			Gold = "rbxassetid://99680598645229",
@@ -423,9 +467,10 @@ AnimalsConfig.Pets = {
 			Rainbow = "rbxassetid://93940698757345",
 		},
 	},
-	["MantaRay"] = {
+	MantaRay = {
 		MoneyPerSecond = 66_000,
-		HatchesFrom = "MantaRay Egg",
+		Rarity = "Secret",
+		BaseScale = 0.4478,
 		Image = "rbxassetid://140390660535394",
 		MutationImages = {
 			Gold = "rbxassetid://84237819123347",
@@ -433,9 +478,10 @@ AnimalsConfig.Pets = {
 			Rainbow = "rbxassetid://135195553480083",
 		},
 	},
-	["Kraken"] = {
+	Kraken = {
 		MoneyPerSecond = 250_000,
-		HatchesFrom = "Kraken Egg",
+		Rarity = "Eternal",
+		BaseScale = 0.3310,
 		Image = "rbxassetid://136255739772405",
 		MutationImages = {
 			Gold = "rbxassetid://103809712496306",
@@ -444,10 +490,11 @@ AnimalsConfig.Pets = {
 		},
 	},
 
-	--AncientLands
-	["Dodo"] = {
+	-- AncientLands
+	Dodo = {
 		MoneyPerSecond = 82_000,
-		HatchesFrom = "Dodo Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.4637,
 		Image = "rbxassetid://105047309248728",
 		MutationImages = {
 			Gold = "rbxassetid://79245712215021",
@@ -457,7 +504,8 @@ AnimalsConfig.Pets = {
 	},
 	["Nuclearo Dinossauro"] = {
 		MoneyPerSecond = 96_000,
-		HatchesFrom = "Nuclearo Dinossauro Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.4571,
 		Image = "rbxassetid://130055527627897",
 		MutationImages = {
 			Gold = "rbxassetid://137816200753304",
@@ -465,9 +513,10 @@ AnimalsConfig.Pets = {
 			Rainbow = "rbxassetid://121072701631573",
 		},
 	},
-	["Pterodactyl"] = {
+	Pterodactyl = {
 		MoneyPerSecond = 115_000,
-		HatchesFrom = "Pterodactyl Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.3501,
 		Image = "rbxassetid://73296123570424",
 		MutationImages = {
 			Gold = "rbxassetid://88225279739532",
@@ -475,9 +524,10 @@ AnimalsConfig.Pets = {
 			Rainbow = "rbxassetid://111879896738357",
 		},
 	},
-	["Stegosaurus"] = {
+	Stegosaurus = {
 		MoneyPerSecond = 140_000,
-		HatchesFrom = "Stegosaurus Egg",
+		Rarity = "Cosmic",
+		BaseScale = 0.4703,
 		Image = "rbxassetid://87355976277581",
 		MutationImages = {
 			Gold = "rbxassetid://127835963136823",
@@ -485,9 +535,10 @@ AnimalsConfig.Pets = {
 			Rainbow = "rbxassetid://139855871228918",
 		},
 	},
-	["Triceratops"] = {
+	Triceratops = {
 		MoneyPerSecond = 170_000,
-		HatchesFrom = "Triceratops Egg",
+		Rarity = "Secret",
+		BaseScale = 0.3536,
 		Image = "rbxassetid://111380180638501",
 		MutationImages = {
 			Gold = "rbxassetid://75759330201736",
@@ -497,7 +548,8 @@ AnimalsConfig.Pets = {
 	},
 	["T-Rex"] = {
 		MoneyPerSecond = 340_000,
-		HatchesFrom = "T-Rex Egg",
+		Rarity = "Eternal",
+		BaseScale = 0.2858,
 		Image = "rbxassetid://71112767985698",
 		MutationImages = {
 			Gold = "rbxassetid://124882327106696",
@@ -506,10 +558,11 @@ AnimalsConfig.Pets = {
 		},
 	},
 
-	--CosmicLands
+	-- CosmicLands
 	["Meteor Axolotl"] = {
 		MoneyPerSecond = 90_000,
-		HatchesFrom = "Meteor Axolotl Egg",
+		Rarity = "Legendary",
+		BaseScale = 0.4176,
 		Image = "rbxassetid://140041638644777",
 		MutationImages = {
 			Gold = "rbxassetid://75371043305441",
@@ -519,7 +572,8 @@ AnimalsConfig.Pets = {
 	},
 	["Nebula Owl"] = {
 		MoneyPerSecond = 100_000,
-		HatchesFrom = "Nebula Owl Egg",
+		Rarity = "Legendary",
+		BaseScale = 0.4642,
 		Image = "rbxassetid://128461489432493",
 		MutationImages = {
 			Gold = "rbxassetid://98580188269572",
@@ -529,7 +583,8 @@ AnimalsConfig.Pets = {
 	},
 	["Moon Rabbit"] = {
 		MoneyPerSecond = 125_000,
-		HatchesFrom = "Moon Rabbit Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.4367,
 		Image = "rbxassetid://115368308299747",
 		MutationImages = {
 			Gold = "rbxassetid://80486444067894",
@@ -539,7 +594,8 @@ AnimalsConfig.Pets = {
 	},
 	["Comet Fox"] = {
 		MoneyPerSecond = 140_000,
-		HatchesFrom = "Comet Fox Egg",
+		Rarity = "Cosmic",
+		BaseScale = 0.5145,
 		Image = "rbxassetid://118400337805841",
 		MutationImages = {
 			Gold = "rbxassetid://112780160573491",
@@ -549,7 +605,8 @@ AnimalsConfig.Pets = {
 	},
 	["Star Whale"] = {
 		MoneyPerSecond = 200_000,
-		HatchesFrom = "Star Whale Egg",
+		Rarity = "Secret",
+		BaseScale = 0.4289,
 		Image = "rbxassetid://83086868901510",
 		MutationImages = {
 			Gold = "rbxassetid://104106156496396",
@@ -559,7 +616,8 @@ AnimalsConfig.Pets = {
 	},
 	["Saturn Turtle"] = {
 		MoneyPerSecond = 500_000,
-		HatchesFrom = "Saturn Turtle Egg",
+		Rarity = "Eternal",
+		BaseScale = 0.5194,
 		Image = "rbxassetid://84930764486411",
 		MutationImages = {
 			Gold = "rbxassetid://135414208878533",
@@ -568,10 +626,11 @@ AnimalsConfig.Pets = {
 		},
 	},
 
-	--CherryBlossom
+	-- CherryBlossom
 	["Spring Hedgehog"] = {
 		MoneyPerSecond = 100_000,
-		HatchesFrom = "Spring Hedgehog Egg",
+		Rarity = "Legendary",
+		BaseScale = 0.4574,
 		Image = "rbxassetid://123148493207758",
 		MutationImages = {
 			Gold = "rbxassetid://75211756812883",
@@ -581,7 +640,8 @@ AnimalsConfig.Pets = {
 	},
 	["Cherry Crane"] = {
 		MoneyPerSecond = 120_000,
-		HatchesFrom = "Cherry Crane Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.5215,
 		Image = "rbxassetid://101916969110476",
 		MutationImages = {
 			Gold = "rbxassetid://133689352467532",
@@ -591,7 +651,8 @@ AnimalsConfig.Pets = {
 	},
 	["Petal Moth"] = {
 		MoneyPerSecond = 150_000,
-		HatchesFrom = "Petal Moth Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.4700,
 		Image = "rbxassetid://73430533822014",
 		MutationImages = {
 			Gold = "rbxassetid://127132316710315",
@@ -601,7 +662,8 @@ AnimalsConfig.Pets = {
 	},
 	["Sakura Red Panda"] = {
 		MoneyPerSecond = 180_000,
-		HatchesFrom = "Sakura Red Panda Egg",
+		Rarity = "Cosmic",
+		BaseScale = 0.4409,
 		Image = "rbxassetid://120648945350756",
 		MutationImages = {
 			Gold = "rbxassetid://118190401780727",
@@ -611,7 +673,8 @@ AnimalsConfig.Pets = {
 	},
 	["Blossom Deer"] = {
 		MoneyPerSecond = 250_000,
-		HatchesFrom = "Blossom Deer Egg",
+		Rarity = "Secret",
+		BaseScale = 0.4305,
 		Image = "rbxassetid://83337106169312",
 		MutationImages = {
 			Gold = "rbxassetid://110748666163758",
@@ -621,7 +684,8 @@ AnimalsConfig.Pets = {
 	},
 	["Sakura Kitsune"] = {
 		MoneyPerSecond = 500_000,
-		HatchesFrom = "Sakura Kitsune Egg",
+		Rarity = "Eternal",
+		BaseScale = 0.3829,
 		Image = "rbxassetid://113080701977815",
 		MutationImages = {
 			Gold = "rbxassetid://138882361332287",
@@ -630,10 +694,11 @@ AnimalsConfig.Pets = {
 		},
 	},
 
-	--Enchanted Mushroom Forest
+	-- Enchanted Mushroom Forest
 	["Mushroom Snail"] = {
 		MoneyPerSecond = 120_000,
-		HatchesFrom = "Mushroom Snail Egg",
+		Rarity = "Legendary",
+		BaseScale = 0.4547,
 		Image = "rbxassetid://123740458433481",
 		MutationImages = {
 			Gold = "rbxassetid://139284754500991",
@@ -643,7 +708,8 @@ AnimalsConfig.Pets = {
 	},
 	["GlowCap Frog"] = {
 		MoneyPerSecond = 150_000,
-		HatchesFrom = "GlowCap Frog Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.5511,
 		Image = "rbxassetid://112866431497000",
 		MutationImages = {
 			Gold = "rbxassetid://138545283514152",
@@ -653,7 +719,8 @@ AnimalsConfig.Pets = {
 	},
 	["Spore Beetle"] = {
 		MoneyPerSecond = 180_000,
-		HatchesFrom = "Spore Beetle Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.4300,
 		Image = "rbxassetid://102295379222779",
 		MutationImages = {
 			Gold = "rbxassetid://106819360689947",
@@ -663,7 +730,8 @@ AnimalsConfig.Pets = {
 	},
 	["Bluecap Salamander"] = {
 		MoneyPerSecond = 220_000,
-		HatchesFrom = "Bluecap Salamander Egg",
+		Rarity = "Cosmic",
+		BaseScale = 0.4225,
 		Image = "rbxassetid://92661329626114",
 		MutationImages = {
 			Gold = "rbxassetid://108595144978749",
@@ -673,7 +741,8 @@ AnimalsConfig.Pets = {
 	},
 	["Mushroom Bat"] = {
 		MoneyPerSecond = 300_000,
-		HatchesFrom = "Mushroom Bat Egg",
+		Rarity = "Secret",
+		BaseScale = 0.6472,
 		Image = "rbxassetid://106927704766690",
 		MutationImages = {
 			Gold = "rbxassetid://91587094956113",
@@ -683,7 +752,8 @@ AnimalsConfig.Pets = {
 	},
 	["Mushroom Golem"] = {
 		MoneyPerSecond = 600_000,
-		HatchesFrom = "Mushroom Golem Egg",
+		Rarity = "Eternal",
+		BaseScale = 0.2768,
 		Image = "rbxassetid://115834256925878",
 		MutationImages = {
 			Gold = "rbxassetid://88728289716877",
@@ -692,10 +762,11 @@ AnimalsConfig.Pets = {
 		},
 	},
 
-	--Stormpeak Highlands
+	-- Stormpeak Highlands
 	["Storm Eagle"] = {
 		MoneyPerSecond = 150_000,
-		HatchesFrom = "Storm Eagle Egg",
+		Rarity = "Legendary",
+		BaseScale = 0.4605,
 		Image = "rbxassetid://78946495152929",
 		MutationImages = {
 			Gold = "rbxassetid://95554698913436",
@@ -705,7 +776,8 @@ AnimalsConfig.Pets = {
 	},
 	["Thunder Deer"] = {
 		MoneyPerSecond = 185_000,
-		HatchesFrom = "Thunder Deer Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.5158,
 		Image = "rbxassetid://134314426695534",
 		MutationImages = {
 			Gold = "rbxassetid://91916415118298",
@@ -715,7 +787,8 @@ AnimalsConfig.Pets = {
 	},
 	["Lightining Lizard"] = {
 		MoneyPerSecond = 220_000,
-		HatchesFrom = "Lightining Lizard Egg",
+		Rarity = "Mythic",
+		BaseScale = 0.4543,
 		Image = "rbxassetid://84594785891966",
 		MutationImages = {
 			Gold = "rbxassetid://95399459247504",
@@ -725,7 +798,8 @@ AnimalsConfig.Pets = {
 	},
 	["Thunder Bear"] = {
 		MoneyPerSecond = 270_000,
-		HatchesFrom = "Thunder Bear Egg",
+		Rarity = "Cosmic",
+		BaseScale = 0.4145,
 		Image = "rbxassetid://118803615806822",
 		MutationImages = {
 			Gold = "rbxassetid://104524617079367",
@@ -735,7 +809,8 @@ AnimalsConfig.Pets = {
 	},
 	["Cloud Lynx"] = {
 		MoneyPerSecond = 380_000,
-		HatchesFrom = "Cloud Lynx Egg",
+		Rarity = "Secret",
+		BaseScale = 0.6221,
 		Image = "rbxassetid://91138023737514",
 		MutationImages = {
 			Gold = "rbxassetid://135996778056871",
@@ -745,7 +820,8 @@ AnimalsConfig.Pets = {
 	},
 	["Storm Griffin"] = {
 		MoneyPerSecond = 750_000,
-		HatchesFrom = "Storm Griffin Egg",
+		Rarity = "Eternal",
+		BaseScale = 0.5039,
 		Image = "rbxassetid://136588677789766",
 		MutationImages = {
 			Gold = "rbxassetid://111162639542152",
@@ -755,19 +831,9 @@ AnimalsConfig.Pets = {
 	},
 }
 
--- Reverse lookup built once: which pet a given egg name hatches into.
-AnimalsConfig.PetForEgg = {}
-for animalName, data in AnimalsConfig.Pets do
-	AnimalsConfig.PetForEgg[data.HatchesFrom] = animalName
-end
--- Derived, not stored - the egg a pet HatchesFrom already carries a Rarity
--- (EggsConfig.Eggs), so this is the single source of truth instead of a
--- second, hand-synced Rarity field on the pet itself. Used by AnimalIndex to
--- pick which rarity-specific card/stat template to use for an animal.
 function AnimalsConfig.GetRarity(animalName: string): string?
 	local petConfig = AnimalsConfig.Pets[animalName]
-	local eggConfig = petConfig and EggsConfig.Eggs[petConfig.HatchesFrom]
-	return eggConfig and eggConfig.Rarity
+	return petConfig and petConfig.Rarity
 end
 
 function AnimalsConfig.GetMoneyPerSecond(animalName: string): number
@@ -775,11 +841,99 @@ function AnimalsConfig.GetMoneyPerSecond(animalName: string): number
 	return petConfig and petConfig.MoneyPerSecond
 end
 
--- Spawned animal's uniform scale = (egg's footprint radius / animal
--- template's own footprint radius) * SCALE_MULTIPLIER - keeps its bounding
--- box close to the egg's at the moment it hatches. 1 = exact parity.
-AnimalsConfig.SCALE_MULTIPLIER = 1
+function AnimalsConfig.GetArea(animalName: string): string?
+	return AreasConfig.GetAreaOfAnimal(animalName)
+end
 
+-- Weakest first. The Index lists rarities in this order, and RarityRank
+-- compares them (a reveal's hype, the Index's sorting).
+AnimalsConfig.RARITY_ORDER = { "Common", "UnCommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Cosmic", "Eternal" }
+
+-- A rarity's place in RARITY_ORDER (1 = Common), or 0 for an unknown one.
+function AnimalsConfig.RarityRank(rarity: string?): number
+	return rarity and table.find(AnimalsConfig.RARITY_ORDER, rarity) or 0
+end
+
+-- Size roll every hatched animal gets, multiplied onto its BaseScale. Climbs
+-- SCALE_ROLL_MIN..SCALE_ROLL_MAX one whole-unit step at a time - each step has
+-- a chance to keep climbing before finally picking a continuous value inside
+-- wherever it stopped, so higher rolls are geometrically rarer than lower
+-- ones. luckMultiplier (optional, defaults to no bonus) raises the per-step
+-- continue chance via an odds multiplier, so it can never mathematically
+-- exceed 100% no matter how large the multiplier is.
+AnimalsConfig.SCALE_ROLL_MIN = 1
+AnimalsConfig.SCALE_ROLL_MAX = 100
+
+-- Chance of climbing to the next whole-unit step at 1x luck. Lower = harder to
+-- reach high rolls even before luck.
+AnimalsConfig.SCALE_ROLL_BASE_CONTINUE_CHANCE = 0.5
+
+-- Dampens how fast a luck multiplier raises the per-step continue chance
+-- (applied to luckMultiplier as an exponent before it scales the odds).
+AnimalsConfig.SCALE_ROLL_LUCK_EXPONENT = 0.5
+
+function AnimalsConfig.RollScale(luckMultiplier: number?): number
+	local continueChance = AnimalsConfig.SCALE_ROLL_BASE_CONTINUE_CHANCE
+	if luckMultiplier and luckMultiplier ~= 1 then
+		local odds = continueChance / (1 - continueChance)
+		local luckedOdds = odds * (luckMultiplier ^ AnimalsConfig.SCALE_ROLL_LUCK_EXPONENT)
+		continueChance = luckedOdds / (1 + luckedOdds)
+	end
+
+	local min, max = AnimalsConfig.SCALE_ROLL_MIN, AnimalsConfig.SCALE_ROLL_MAX
+	local currentUpper = min + 1
+	while currentUpper < max and math.random() < continueChance do
+		currentUpper += 1
+	end
+
+	return min + math.random() * (currentUpper - min)
+end
+
+-- How rare a roll is at no luck, as N in "1 in N": the chance of RollScale
+-- climbing to the whole step `roll` sits in. 1 to 2 is every roll, 2 to 3 one
+-- in 2, and each step after halves it again (at the base continue chance).
+function AnimalsConfig.GetRollOdds(roll: number): number
+	local steps = math.max(math.floor(roll) - AnimalsConfig.SCALE_ROLL_MIN, 0)
+	return math.round((1 / AnimalsConfig.SCALE_ROLL_BASE_CONTINUE_CHANCE) ^ steps)
+end
+
+-- What a size roll is called, smallest first: a roll at or above MinRoll
+-- gets that Name (the egg's climb and the reveal's size label), drawn in
+-- Color.
+AnimalsConfig.SIZE_TIERS = {
+	{ MinRoll = 1, Name = "Normal", Color = Color3.fromRGB(255, 255, 255) },
+	{ MinRoll = 2, Name = "Big", Color = Color3.fromRGB(150, 255, 140) },
+	{ MinRoll = 3, Name = "Large", Color = Color3.fromRGB(120, 205, 255) },
+	{ MinRoll = 5, Name = "Huge", Color = Color3.fromRGB(225, 150, 255) },
+	{ MinRoll = 8, Name = "Giant", Color = Color3.fromRGB(255, 215, 80) },
+	{ MinRoll = 12, Name = "Colossal", Color = Color3.fromRGB(255, 120, 95) },
+	{ MinRoll = 20, Name = "Titanic", Color = Color3.fromRGB(255, 70, 160) },
+} :: { { MinRoll: number, Name: string, Color: Color3 } }
+
+-- The SIZE_TIERS entry a roll falls in.
+function AnimalsConfig.GetSizeTier(roll: number): { MinRoll: number, Name: string, Color: Color3 }
+	local tiers = AnimalsConfig.SIZE_TIERS
+	for index = #tiers, 1, -1 do
+		if roll >= tiers[index].MinRoll then
+			return tiers[index]
+		end
+	end
+	return tiers[1]
+end
+
+-- The Model:ScaleTo factor for an animal at a given roll - what's persisted
+-- as an owned animal's Scale.
+function AnimalsConfig.GetScaleForRoll(animalName: string, roll: number): number
+	local petConfig = AnimalsConfig.Pets[animalName]
+	return (petConfig and petConfig.BaseScale or 1) * roll
+end
+
+-- The roll back out of a persisted Scale (inverse of GetScaleForRoll).
+function AnimalsConfig.GetRollForScale(animalName: string, scale: number): number
+	local petConfig = AnimalsConfig.Pets[animalName]
+	local baseScale = petConfig and petConfig.BaseScale
+	return if baseScale and baseScale > 0 then scale / baseScale else 1
+end
 -- Wandering: how often (and how quickly) an idle base animal picks a new
 -- spot inside its base and walks there. Wander bounds themselves are derived
 -- from the base's own bounding box at pick time (see AnimalsService.PickWanderTarget),
@@ -819,32 +973,17 @@ AnimalsConfig.HAPPY_TEXTS = { "Mama!", "Pappa!" }
 AnimalsConfig.HAPPY_BUBBLE_WIDTH_RATIO = 0.65
 AnimalsConfig.HAPPY_BUBBLE_HEIGHT_RATIO = 0.45
 
--- The hatched animal spins in place for SPIN_TIME seconds before flying to its
--- owner. The spin is driven per frame on each client from the server's start
--- time (HatchShowcaseController), so it can turn any number of times.
-AnimalsConfig.SHOWCASE_SPIN_TIME = 3
-AnimalsConfig.SHOWCASE_SPIN_SPEED = 360 -- degrees per second
--- World-space offset applied to the egg's own center (ExplodeEgg's `center`)
--- to get where the pet actually appears/spins during the showcase - e.g. a
--- positive Y here lifts it higher above where the egg was.
-AnimalsConfig.SHOWCASE_SPIN_POSITION_OFFSET = Vector3.new(0, 0, 0)
-AnimalsConfig.SHOWCASE_ARC_PEAK_HEIGHT = 5
-AnimalsConfig.SHOWCASE_FLIGHT_TIME = 0.6
-AnimalsConfig.SHOWCASE_TARGET_OFFSET = Vector3.new(0, 2, 0) -- roughly torso height, in front of the player - same idea as EggsConfig.CARRY_OFFSET
-AnimalsConfig.SHOWCASE_TRAIL_LIFETIME = 0.35
-AnimalsConfig.SHOWCASE_HIGHLIGHT_FILL_TRANSPARENCY = 0.5
-AnimalsConfig.SHOWCASE_HIGHLIGHT_OUTLINE_TRANSPARENCY = 0
-
 AnimalsConfig.MONEY_POPUP_LIFETIME = 1 -- seconds the "+$X" popup stays visible before it's destroyed
 AnimalsConfig.MONEY_POPUP_RISE_HEIGHT = 9 -- studs it drifts upward (added to the template's own StudsOffset) while fading
 
--- The card icon for an animal with this mutation (nil for a normal one).
+-- The picture of `animalName` in its mutation's look (its MutationImages), or
+-- its normal one when there's none. "" for an unknown animal.
 function AnimalsConfig.GetAnimalImage(animalName: string, mutation: string?): string
-	local animal = AnimalsConfig.Pets[animalName]
-	if not animal then
+	local pet = AnimalsConfig.Pets[animalName]
+	if not pet then
 		return ""
 	end
-	return (mutation and animal.MutationImages and animal.MutationImages[mutation]) or animal.Image
+	return (mutation and pet.MutationImages and pet.MutationImages[mutation]) or pet.Image
 end
 
 return AnimalsConfig

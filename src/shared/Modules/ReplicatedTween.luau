@@ -18,8 +18,7 @@
 	properties that need to animate at the same time therefore belong in a
 	single `goal` table rather than two calls. Without this, an abandoned
 	tween's completion still writes its stale goal onto the instance after
-	something newer has already set it - which is how an instant-grown egg
-	ended up back at a partial scale.
+	something newer has already set it.
 
 	Scoped to one-shot tweens (RepeatCount = 0, Reverses = false) for exact
 	elapsed-time catch-up - the common case. Repeating/reversing tweens still

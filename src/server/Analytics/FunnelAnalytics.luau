@@ -8,8 +8,8 @@
 
 	- Onboarding: TutorialService logs step 1 on reaching the tutorial, then one
 	  step per TutorialConfig.Sections entry.
-	- EggStolenByArea: ZoneTrackerService logs the area of every egg secured
-	  across the border, one step per EggsConfig.AreaOrder entry.
+	- ThrowLandedByArea: ThrowService logs the area every throw reached, one
+	  step per AreasConfig.AreaOrder entry.
 ]]
 
 --//Services
@@ -17,9 +17,9 @@ local AnalyticsService = game:GetService("AnalyticsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 --//Configs
-local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
+local AreasConfig = require(ReplicatedStorage.Shared.Configs.AreasConfig)
 
-local EGG_STOLEN_FUNNEL = "EggStolenByArea"
+local THROW_LANDED_FUNNEL = "ThrowLandedByArea"
 
 local FunnelAnalytics = {}
 
@@ -30,15 +30,15 @@ function FunnelAnalytics.LogOnboardingStep(player: Player, step: number, stepNam
 	end
 end
 
-function FunnelAnalytics.LogEggStolen(player: Player, area: string?)
-	local step = area and table.find(EggsConfig.AreaOrder, area)
+function FunnelAnalytics.LogThrowLanded(player: Player, area: string?)
+	local step = area and AreasConfig.GetAreaIndex(area)
 	if not step then
 		return
 	end
 	local ok, err =
-		pcall(AnalyticsService.LogFunnelStepEvent, AnalyticsService, player, EGG_STOLEN_FUNNEL, nil, step, area)
+		pcall(AnalyticsService.LogFunnelStepEvent, AnalyticsService, player, THROW_LANDED_FUNNEL, nil, step, area)
 	if not ok then
-		warn(`FunnelAnalytics: {EGG_STOLEN_FUNNEL} step {step} ({area}) failed to log - {err}`)
+		warn(`FunnelAnalytics: {THROW_LANDED_FUNNEL} step {step} ({area}) failed to log - {err}`)
 	end
 end
 

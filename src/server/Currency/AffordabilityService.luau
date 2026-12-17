@@ -2,7 +2,7 @@
 	AffordabilityService
 
 	One place that answers "did this player just become able to afford
-	something better from feature X?" so the features themselves (treadmill/
+	something better from feature X?" so the features themselves (barbell/
 	base upgrades, trails, auras) don't each reimplement the edge-triggering.
 
 	A feature registers a key and a getCandidates(player) that lists what it

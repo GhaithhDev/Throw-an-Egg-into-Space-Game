@@ -60,12 +60,7 @@ local pending = false
 local claiming = false
 
 local function anotherPopupIsOpen(): boolean
-	for otherFrame in popupController.restingPositions do
-		if otherFrame ~= frame and otherFrame.Visible then
-			return true
-		end
-	end
-	return false
+	return not popupController.IsFree(frame)
 end
 
 local function claim()

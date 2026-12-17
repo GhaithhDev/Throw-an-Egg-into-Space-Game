@@ -12,9 +12,9 @@
 	at the spin, so a player who leaves before it lands is paid on their next
 	join instead of losing it.
 
-	AreaEgg / AreaPet entries are rolled up front, re-rolled after every spin of
+	AreaPet entries are rolled up front, re-rolled after every spin of
 	their tier and whenever the player reaches a new area, so the panel always
-	shows the exact egg or pet a spin would pay.
+	shows the exact pet a spin would pay.
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -48,14 +48,14 @@ local IS_STUDIO = RunService:IsStudio()
 
 local FreeGiftsService = {}
 
--- [player][tierIndex][entryIndex] = the Egg / Pet that area entry will pay.
+-- [player][tierIndex][entryIndex] = the Pet that area entry will pay.
 local rolled: { [Player]: { [number]: { [number]: DailyRewardsConfig.DailyReward } } } = {}
 -- [player][tierIndex] = os.clock() the tier's wait started: the join, then
 -- each spin of it.
 local countingSince: { [Player]: { [number]: number } } = {}
 
 local function isAreaReward(reward: DailyRewardsConfig.DailyReward): boolean
-	return reward.Type == "AreaEgg" or reward.Type == "AreaPet"
+	return reward.Type == "AreaPet"
 end
 
 local function getRemaining(player: Player, tierIndex: number): number

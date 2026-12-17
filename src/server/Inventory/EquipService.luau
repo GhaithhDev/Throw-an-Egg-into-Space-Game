@@ -2,8 +2,8 @@
 	Answers "what is this player holding?" for gameplay validation.
 
 	Equipping a Tool parents it to the character, so the held Tool is simply the
-	Tool under the rig. This exists so the three call sites (place egg, place
-	animal, sell) don't each repeat the Player-vs-rig argument handling.
+	Tool under the rig. This exists so the call sites (place animal, gift)
+	don't each repeat the Player-vs-rig argument handling.
 ]]
 
 --//Services
@@ -12,7 +12,7 @@ local Players = game:GetService("Players")
 local EquipService = {}
 
 -- Accepts either the Player or their character rig, since callers on the
--- gameplay side (place-egg / place-animal validation) only ever hold the rig.
+-- gameplay side (place-animal validation) only ever hold the rig.
 local function ResolvePlayer(from: Player | Model): Player?
 	if typeof(from) == "Instance" then
 		if from:IsA("Player") then

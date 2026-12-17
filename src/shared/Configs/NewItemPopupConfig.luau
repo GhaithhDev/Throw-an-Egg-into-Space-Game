@@ -1,7 +1,7 @@
 --[[
 	NewItemPopupConfig
 
-	The "Treadmill Upgrade! / Base Upgrade! / ..." popup (NewItemPopupController)
+	The "Barbell Upgrade! / Base Upgrade! / ..." popup (NewItemPopupController)
 	that slides down from the top of the screen when a Cash gain makes the next
 	thing a feature sells affordable. The frame is Main.Frames.NewItemPopup.
 ]]
@@ -37,12 +37,12 @@ export type Kind = {
 }
 
 -- The order popups waiting together show in, whatever order they arrived in:
--- one Cash jump (a 1M reward from nothing) can unlock all four at once.
-NewItemPopupConfig.ORDER = { "TreadmillUpgrade", "BaseUpgrade", "Trail", "Aura" }
+-- one Cash jump (a 1M reward from nothing) can unlock all of them at once.
+NewItemPopupConfig.ORDER = { "TrainingUpgrade", "BaseUpgrade", "Trail", "Aura" }
 
 -- One per AffordabilityService key.
 NewItemPopupConfig.Kinds = {
-	TreadmillUpgrade = { Header = "Treadmill Upgrade!", Subtitle = "You can now upgrade to", Button = "UPGRADE" },
+	TrainingUpgrade = { Header = "Barbell Upgrade!", Subtitle = "You can now upgrade to", Button = "UPGRADE" },
 	BaseUpgrade = { Header = "Base Upgrade!", Subtitle = "You can now upgrade to", Button = "UPGRADE" },
 	Trail = { Header = "New Trail!", Subtitle = "You can now buy", Button = "BUY" },
 	Aura = { Header = "New Aura!", Subtitle = "You can now buy", Button = "BUY" },

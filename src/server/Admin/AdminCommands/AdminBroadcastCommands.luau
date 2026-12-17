@@ -5,8 +5,7 @@
 	Apply here immediately and publishes the same payload over
 	MessagingService for every other server to Apply too.
 
-	  Server tab   Announce, Speed Boost, Instant Night, Grow All Eggs,
-	               Freeze Guards, Shutdown
+	  Server tab   Announce, Power Boost, Shutdown
 	  Events tab   Spawn Event, End Event
 	  Mod tab      Kick, Freeze, Unfreeze, Respawn, Kill - aimed at one player,
 	               applied by whichever server holds them. Unlike the queued
@@ -24,7 +23,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 --//Configs
 local AdminConfig = require(ReplicatedStorage.Shared.Configs.AdminConfig)
-local EggGuardsConfig = require(ReplicatedStorage.Shared.Configs.EggGuardsConfig)
 local EventsConfig = require(ReplicatedStorage.Shared.Configs.Events.EventsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
@@ -35,14 +33,11 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Admin
-local AdminSpeedBoost = require(script.Parent.AdminSpeedBoost)
+local AdminPowerBoost = require(script.Parent.AdminPowerBoost)
 local AdminText = require(script.Parent.AdminText)
 
 -- Injected in Start() from Services.
-local EggGuardsService
 local EventsService
-local GrowingEggsService
-local NestResetService
 
 export type Command = {
 	Parse: (args: { [string]: any }, admin: Player) -> (any?, string?),
@@ -79,7 +74,7 @@ Commands.Announce = {
 	end,
 }
 
-Commands.SpeedBoost = {
+Commands.PowerBoost = {
 	Parse = function(args)
 		local multiplier = AdminConfig.ParseNumber(args.A)
 		local minutes = AdminConfig.ParseNumber(args.B)
@@ -92,41 +87,8 @@ Commands.SpeedBoost = {
 		return { Multiplier = multiplier, Duration = minutes * 60 }
 	end,
 	Apply = function(data)
-		AdminSpeedBoost.Activate(data.Multiplier, data.Duration)
-		Notify.All("success", `An admin activated a {data.Multiplier}x Speed boost!`)
-	end,
-}
-
-local function noArgs(): (any?, string?)
-	return {}
-end
-
-Commands.InstantNight = {
-	Parse = noArgs,
-	Apply = function()
-		task.spawn(NestResetService.RunNightEvent)
-	end,
-}
-
-Commands.GrowAllEggs = {
-	Parse = noArgs,
-	Apply = function()
-		for _, player in Players:GetPlayers() do
-			task.spawn(GrowingEggsService.GrowAllEggsNow, player)
-		end
-		Notify.All("info", "An admin grew everyone's eggs!")
-	end,
-}
-
--- Same effect as buying the FreezeGuards dev product, minus the Robux.
--- FreezeGuardsService's sync loop picks up the countdown.
-Commands.FreezeGuards = {
-	Parse = function()
-		return { Duration = EggGuardsConfig.FREEZE_DURATION }
-	end,
-	Apply = function(data)
-		EggGuardsService.FreezeAll(data.Duration)
-		Notify.All("info", `An admin froze every guard for {data.Duration}s!`)
+		AdminPowerBoost.Activate(data.Multiplier, data.Duration)
+		Notify.All("success", `An admin activated a {data.Multiplier}x Power boost!`)
 	end,
 }
 
@@ -273,10 +235,7 @@ Commands.Kill = characterCommand(function(_player, humanoid)
 end)
 
 function AdminBroadcastCommands.Start(Services: { [string]: any })
-	EggGuardsService = Services.EggGuardsService
 	EventsService = Services.EventsService
-	GrowingEggsService = Services.GrowingEggsService
-	NestResetService = Services.NestResetService
 
 	Players.PlayerAdded:Connect(function(player)
 		if shutdownMessage then

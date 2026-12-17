@@ -3,14 +3,14 @@
 
 	What the new-item popup (NewItemPopupController) shows and does for each
 	AffordabilityService key. The id is that feature's candidate the server
-	picked: the next treadmill or base level as a string, or a trail/aura id.
+	picked: the next barbell or base level as a string, or a trail/aura id.
 
 	  Describe(key, id)  the popup's name, price, stat line and picture (an
 	                     Image, or a Model template for the Preview viewport)
 	  Open(key, id)      what the popup's button does: an upgrade is bought
 	                     right away (the server checks the price, as it does
-	                     for the sign), a trail or aura opens the Aura & Trail
-	                     panel. May yield.
+	                     for the sign); a trail or aura opens the
+	                     Aura & Trail panel. May yield.
 ]]
 
 --//Services
@@ -21,11 +21,12 @@ local AurasConfig = require(ReplicatedStorage.Shared.Configs.AurasConfig)
 local BaseUpgradesConfig = require(ReplicatedStorage.Shared.Configs.BaseUpgradesConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TrailsConfig = require(ReplicatedStorage.Shared.Configs.TrailsConfig)
-local TreadmillConfig = require(ReplicatedStorage.Shared.Configs.TreadmillConfig)
+local TrainingConfig = require(ReplicatedStorage.Shared.Configs.TrainingConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
+local TextTemplate = require(ReplicatedStorage.Shared.Packages.TextTemplate)
 
 --//Controllers
 local PopupController = require(script.Parent.PopupController)
@@ -77,21 +78,21 @@ local function FireRemote(remote: { Name: string }): () -> ()
 	end
 end
 
-local TreadmillUpgrade: Kind = {
+local TrainingUpgrade: Kind = {
 	Describe = function(id)
 		local level = tonumber(id)
-		local config = level and TreadmillConfig.Levels[level]
+		local config = level and TrainingConfig.Levels[level]
 		if not (config and config.UpgradeCost) then
 			return nil
 		end
 		return {
-			Name = `Level {level} Treadmill`,
+			Name = `Level {level} Barbell`,
 			Price = config.UpgradeCost,
-			Stat = `{NumberFormat.Format(config.SpeedPerSecond)} Speed / sec`,
-			Model = FindModel(BaseModels:FindFirstChild("Treadmills"), id),
+			Stat = `{NumberFormat.Format(config.PowerPerSecond)} Power / sec`,
+			Model = FindModel(BaseModels:FindFirstChild(TrainingConfig.MODELS_FOLDER), id),
 		}
 	end,
-	Open = FireRemote(RemoteConfig.Treadmill.RequestUpgrade),
+	Open = FireRemote(RemoteConfig.Training.RequestUpgrade),
 }
 
 local BaseUpgrade: Kind = {
@@ -113,7 +114,7 @@ local BaseUpgrade: Kind = {
 	Open = FireRemote(RemoteConfig.Base.RequestUpgrade),
 }
 
--- Trails and auras are the same shape: each multiplies treadmill Speed.
+-- Trails and auras are the same shape: each multiplies the Power the barbell gives.
 local function Cosmetic(config: { Items: { [string]: TrailsConfig.Item } }, listName: string): Kind
 	return {
 		Describe = function(id)
@@ -124,7 +125,7 @@ local function Cosmetic(config: { Items: { [string]: TrailsConfig.Item } }, list
 			return {
 				Name = item.Name,
 				Price = item.CashCost,
-				Stat = `x{item.Multiplier} Speed Boost`,
+				Stat = `x{item.Multiplier} Power Boost`,
 				Image = CardImage(listName, id),
 			}
 		end,
@@ -139,7 +140,7 @@ local function Cosmetic(config: { Items: { [string]: TrailsConfig.Item } }, list
 end
 
 local kinds: { [string]: Kind } = {
-	TreadmillUpgrade = TreadmillUpgrade,
+	TrainingUpgrade = TrainingUpgrade,
 	BaseUpgrade = BaseUpgrade,
 	Trail = Cosmetic(TrailsConfig, "Trails"),
 	Aura = Cosmetic(AurasConfig, "Auras"),

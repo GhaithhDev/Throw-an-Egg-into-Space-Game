@@ -34,10 +34,9 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local AnimationService = require(ServerScriptService.Server.Animation.AnimationService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 -- Injected in Start() from Services: both sit on the far side of require
--- cycles (InventoryService -> MountService, TreadmillService -> MountService).
+-- cycles (InventoryService -> MountService, TrainingService -> MountService).
 local AnimalsService
-local TreadmillService
-
+local TrainingService
 
 local MOUNT_COOLDOWN = 0.5
 
@@ -79,9 +78,9 @@ end
 -- ridden pet comes out the size it is standing in the base. The Humanoid goes
 -- afterwards - a second one under the character breaks movement - and an
 -- AnimationController takes over driving the Motor6Ds.
-local function BuildMountModel(animalName: string, scale: number, mutation: any?): (Model?, BasePart?)
+local function BuildMountModel(animalName: string, scale: number, mutation: string?): (Model?, BasePart?)
 	local template = MutationModels.GetAnimal(animalName, mutation)
-	if not template then
+	if not template or not template:IsA("Model") then
 		return nil, nil
 	end
 
@@ -216,7 +215,7 @@ function MountService.Mount(player: Player, animalId: string)
 	if not (character and humanoid and rootPart) or humanoid.Health <= 0 then
 		return
 	end
-	if humanoid.PlatformStand or TreadmillService.IsLocked(player) then
+	if humanoid.PlatformStand or TrainingService.IsLocked(player) then
 		Notify.Send(player, "error", "You can't ride right now!")
 		return
 	end
@@ -305,7 +304,7 @@ function MountService.Mount(player: Player, animalId: string)
 			EndRide()
 		end
 	end)
-	-- Every knockback (guard catch, bat hit) ragdolls through PlatformStand.
+	-- Anything that ragdolls the rider does it through PlatformStand.
 	trove:Connect(humanoid:GetPropertyChangedSignal("PlatformStand"), function()
 		if humanoid.PlatformStand then
 			EndRide()
@@ -342,7 +341,7 @@ end
 
 function MountService.Start(Services)
 	AnimalsService = Services.AnimalsService
-	TreadmillService = Services.TreadmillService
+	TrainingService = Services.TrainingService
 
 	Net:Connect(RemoteConfig.Mount.Mount.Name, function(player: Player, animalId)
 		if typeof(animalId) ~= "string" then

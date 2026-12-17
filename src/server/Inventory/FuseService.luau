@@ -2,12 +2,12 @@
 	FuseService
 
 	Backend for the fuse station. Three backpack pets of the same species are
-	consumed for one egg of that species, weighing their average weight times a
+	consumed for one pet of that species, weighing their average weight times a
 	uniform roll of FuseConfig.ROLL_MIN..ROLL_MAX.
 
 	Weight grows with the cube of scale (WeightConfig weighs bounding-box
-	volume), so the egg's scale is solved from the target weight rather than
-	the roll being applied to scale directly.
+	volume), so the new pet's scale is solved from the target weight rather
+	than the roll being applied to scale directly.
 ]]
 
 --//Services
@@ -17,7 +17,6 @@ local Workspace = game:GetService("Workspace")
 
 --//Configs
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
-local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local FuseConfig = require(ReplicatedStorage.Shared.Configs.FuseConfig)
 local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
@@ -31,15 +30,12 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 --//Services
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local InventoryService = require(ServerScriptService.Server.Inventory.InventoryService)
-local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
 
 local FuseService = {}
 
 local rng = Random.new()
 
--- Mutation: the best mutation among the fused pets, which the egg keeps, so
--- fusing never throws a mutation away.
-type FuseResult = { EggName: string, WeightKg: number, Roll: number, Mutation: string? }
+type FuseResult = { AnimalName: string, WeightKg: number, Roll: number, Mutation: string? }
 
 local function IsAtFuseStation(player: Player): boolean
 	local character = player.Character
@@ -53,13 +49,13 @@ local function IsAtFuseStation(player: Player): boolean
 	return (character:GetPivot().Position - zone.Position).Magnitude <= reach
 end
 
--- Measured at the top of the normal scale roll: at scale 1 most egg templates
--- weigh under WeightConfig.MIN_WEIGHT_KG and come back floored, which would
--- skew the solve. Capped there too, so repeated fusing can't grow an egg past
--- anything a base was sized for.
-function FuseService.GetEggScaleForWeight(eggName: string, weightKg: number): number?
-	local maxScale = EggsConfig.GLOBAL_SCALE_MAX
-	local maxWeight = SpawnsEggsService.GetEggWeight(eggName, maxScale)
+-- Measured at the top of the normal scale roll: at the smallest roll some
+-- animals weigh under WeightConfig.MIN_WEIGHT_KG and come back floored, which
+-- would skew the solve. Capped there too, so repeated fusing can't grow a pet
+-- past anything a base was sized for.
+function FuseService.GetScaleForWeight(animalName: string, weightKg: number): number?
+	local maxScale = AnimalsConfig.GetScaleForRoll(animalName, AnimalsConfig.SCALE_ROLL_MAX)
+	local maxWeight = InventoryService.GetAnimalWeight(animalName, maxScale)
 	if not maxWeight or maxWeight <= 0 then
 		return nil
 	end
@@ -112,28 +108,26 @@ local function OnFusePets(player: Player, animalIds: any): FuseResult?
 		totalWeight += weight
 	end
 
-	local petConfig = animalName and AnimalsConfig.Pets[animalName]
-	local eggName = petConfig and petConfig.HatchesFrom
-	if not eggName then
+	if not (animalName and AnimalsConfig.Pets[animalName]) then
 		return nil
 	end
 
 	local roll = rng:NextNumber(FuseConfig.ROLL_MIN, FuseConfig.ROLL_MAX)
 	local targetWeight = (totalWeight / FuseConfig.PETS_REQUIRED) * (1 + roll)
-	local eggScale = FuseService.GetEggScaleForWeight(eggName, targetWeight)
-	if not eggScale then
+	local scale = FuseService.GetScaleForWeight(animalName, targetWeight)
+	if not scale then
 		return nil
 	end
 
 	for _, animalId in animalIds do
 		InventoryService.RemoveAnimal(player, animalId)
 	end
-	InventoryService.GrantEggAfter(player, eggName, eggScale, FuseConfig.REVEAL_DURATION + FuseConfig.REVEAL_GRANT_LAG, mutation)
+	InventoryService.GrantAnimalAfter(player, animalName, scale, FuseConfig.REVEAL_DURATION + FuseConfig.REVEAL_GRANT_LAG, mutation)
 
 	return {
-		EggName = eggName,
+		AnimalName = animalName,
 		Mutation = mutation,
-		WeightKg = SpawnsEggsService.GetEggWeight(eggName, eggScale) or targetWeight,
+		WeightKg = InventoryService.GetAnimalWeight(animalName, scale) or targetWeight,
 		Roll = roll,
 	}
 end

@@ -16,6 +16,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 --//Configs
+local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local FuseConfig = require(ReplicatedStorage.Shared.Configs.FuseConfig)
 local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
@@ -29,8 +30,7 @@ local UIRef = require(script.Parent.UIRef)
 
 local localPlayer = Players.LocalPlayer
 
--- Name is the species (what fusing matches on); DisplayName adds the mutation.
-type PetEntry = { Id: string, Name: string, DisplayName: string, WeightKg: number, Image: string }
+type PetEntry = { Id: string, Name: string, WeightKg: number, Mutation: string? }
 
 local FuseController = {}
 
@@ -69,13 +69,7 @@ local function CollectPets()
 			local animalId = tool:IsA("Tool") and tool:GetAttribute("AnimalId")
 			local animalName = animalId and tool:GetAttribute("AnimalName")
 			if typeof(animalId) == "string" and typeof(animalName) == "string" then
-				pets[animalId] = {
-					Id = animalId,
-					Name = animalName,
-					DisplayName = MutationsConfig.DisplayName(animalName, tool:GetAttribute("Mutation")),
-					Image = tool.TextureId,
-					WeightKg = tool:GetAttribute("WeightKg") or 0,
-				}
+				pets[animalId] = { Id = animalId, Name = animalName, Mutation = tool:GetAttribute("Mutation"), WeightKg = tool:GetAttribute("WeightKg") or 0 }
 			end
 		end
 	end
@@ -93,7 +87,7 @@ local function RenderSlots()
 		local pet = selected[index] and pets[selected[index]]
 		local picture = slot:FindFirstChild("AnimalPicture") :: ImageLabel
 		picture.Visible = pet ~= nil
-		picture.Image = if pet then pet.Image else ""
+		picture.Image = if pet then AnimalsConfig.GetAnimalImage(pet.Name, pet.Mutation) else ""
 		;(slot:FindFirstChild("AddButton") :: TextButton).Visible = pet == nil
 		;(slot:FindFirstChild("RemoveButton") :: TextButton).Visible = pet ~= nil
 		;(slot:FindFirstChild("Weight") :: TextLabel).Text = if pet then FormatKg(pet.WeightKg) else ""
@@ -106,7 +100,7 @@ local function RenderSlots()
 	if count == 0 then
 		hintLabel.Text = `Pick {FuseConfig.PETS_REQUIRED} of the same pet`
 		averageLabel.Text = "Average: -"
-		rangeLabel.Text = "Egg: -"
+		rangeLabel.Text = "Result: -"
 		return
 	end
 
@@ -114,7 +108,7 @@ local function RenderSlots()
 	local missing = FuseConfig.PETS_REQUIRED - count
 	hintLabel.Text = if missing > 0 then `Pick {missing} more {SelectedSpecies()}` else "Ready to fuse!"
 	averageLabel.Text = `Average: {FormatKg(average)}`
-	rangeLabel.Text = `Egg: {FormatKg(average * (1 + FuseConfig.ROLL_MIN))} - {FormatKg(average * (1 + FuseConfig.ROLL_MAX))}`
+	rangeLabel.Text = `Result: {FormatKg(average * (1 + FuseConfig.ROLL_MIN))} - {FormatKg(average * (1 + FuseConfig.ROLL_MAX))}`
 end
 
 local function ShowPanel()
@@ -159,9 +153,9 @@ local function RenderCards()
 		local card = cardTemplate:Clone()
 		card.Name = pet.Id
 		card.LayoutOrder = order
-		;(card:FindFirstChild("AnimalName") :: TextLabel).Text = pet.DisplayName
+		;(card:FindFirstChild("AnimalName") :: TextLabel).Text = MutationsConfig.DisplayName(pet.Name, pet.Mutation)
 		;(card:FindFirstChild("Weight") :: TextLabel).Text = FormatKg(pet.WeightKg)
-		;(card:FindFirstChild("AnimalPicture") :: ImageLabel).Image = pet.Image
+		;(card:FindFirstChild("AnimalPicture") :: ImageLabel).Image = AnimalsConfig.GetAnimalImage(pet.Name, pet.Mutation)
 		;(card:FindFirstChild("Dim") :: Frame).Visible = species ~= nil and pet.Name ~= species
 		;(card:FindFirstChild("Select") :: TextButton).Activated:Connect(function()
 			PickPet(pet.Id)
@@ -211,9 +205,9 @@ local function OnFuseActivated()
 	end
 
 	-- Read now: the server takes the pets, so they're gone from the Backpack by the time it answers.
-	local petNames = {}
+	local fusedPets: { PetEntry } = {}
 	for _, animalId in selected do
-		table.insert(petNames, pets[animalId].Name)
+		table.insert(fusedPets, pets[animalId])
 	end
 
 	isFusing = true
@@ -222,7 +216,7 @@ local function OnFuseActivated()
 		table.clear(selected)
 		RenderSlots()
 		PopupController.Close(fuseFrame)
-		FuseRevealController.Play(petNames, result)
+		FuseRevealController.Play(fusedPets, result)
 	end
 	isFusing = false
 end

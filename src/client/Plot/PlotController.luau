@@ -165,7 +165,7 @@ local function Update()
 	local relative = baseBoundsCFrame:PointToObjectSpace(rootPart.Position)
 
 	-- Unpadded, unlike the icon below: walking up to the fence isn't being in
-	-- the base. Height is checked too, so climbing above it doesn't count.
+	-- the base. Height is checked too, so being well above it doesn't count.
 	SetInBase(
 		math.abs(relative.X) <= baseBoundsSize.X / 2
 			and math.abs(relative.Z) <= baseBoundsSize.Z / 2

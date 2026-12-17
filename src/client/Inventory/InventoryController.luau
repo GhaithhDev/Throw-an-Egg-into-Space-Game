@@ -6,9 +6,8 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 local TAB_ICONS = {
 	[InventoryConfig.Categories.Pets] = "rbxassetid://4871217186",
-	[InventoryConfig.Categories.Eggs] = "rbxassetid://11637882493",
 }
-local TAB_ORDER = { InventoryConfig.Categories.Pets, InventoryConfig.Categories.Eggs }
+local TAB_ORDER = { InventoryConfig.Categories.Pets }
 
 -- Base tab measurements. The whole stack (edge offset, tabs, gaps, bottom margin) is scaled
 -- to fill the inventory panel's height, so it always fits beside the panel on any screen -

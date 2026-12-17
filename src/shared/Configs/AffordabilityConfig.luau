@@ -13,7 +13,7 @@
 	rather than a boolean so the client can re-pop the mark when the target
 	moves on after a purchase without the attribute ever going nil in between.
 
-	Keys in use: "TreadmillUpgrade", "BaseUpgrade" (TreadmillService /
+	Keys in use: "TrainingUpgrade", "BaseUpgrade" (TrainingService /
 	PlotUpgradeService), "Trail", "Aura" (TrailsAndAurasService).
 ]]
 
@@ -36,7 +36,7 @@ AffordabilityConfig.NOTICE_SIZE_PLOT_SIGN = 3.15
 AffordabilityConfig.NOTICE_GAP = 0.5
 
 -- Seconds the "!" takes to pop in (0 -> full size, Back easing) whenever a
--- new target becomes affordable - same feel as EggGuardsConfig.ALERT_NOTICE_POP_TIME.
+-- new target becomes affordable.
 AffordabilityConfig.NOTICE_POP_TIME = 0.25
 
 return AffordabilityConfig

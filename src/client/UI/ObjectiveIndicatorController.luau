@@ -40,6 +40,11 @@ local TweenService = game:GetService("TweenService")
 
 --//Configs
 local IndicatorConfig = require(ReplicatedStorage.Shared.Configs.UIEffects.ObjectiveIndicator)
+
+--//Packages
+local ScreenBounds = require(ReplicatedStorage.Shared.Packages.ScreenBounds)
+
+--//Controllers
 local UIRef = require(script.Parent.UIRef)
 
 
@@ -98,11 +103,6 @@ local focusTweens: { Tween } = {}
 -- SetHidden's state, applied to the ScreenGui whenever it's there.
 local hidden = false
 
-local CORNER_SIGNS = {
-	Vector3.new(-1, -1, -1), Vector3.new(1, -1, -1), Vector3.new(-1, 1, -1), Vector3.new(1, 1, -1),
-	Vector3.new(-1, -1, 1), Vector3.new(1, -1, 1), Vector3.new(-1, 1, 1), Vector3.new(1, 1, 1),
-}
-
 ------------------------------------------------------------------------
 -- Helpers
 ------------------------------------------------------------------------
@@ -125,29 +125,6 @@ local function Resolve(target: Target): (Vector3?, CFrame?, Vector3?)
 		return target.WorldPosition, nil, nil
 	end
 	return nil, nil, nil
-end
-
--- Screen-space min/max of an oriented box's 8 corners, in gui pixels. Corners behind the
--- camera project mirrored, so they're skipped; `fallback` (the target's centre) is used
--- if none are in front.
-local function ProjectBounds(camera: Camera, origin: Vector2, cf: CFrame, size: Vector3, fallback: Vector2): (number, number, number, number)
-	local half = size / 2
-	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
-	local any = false
-	for _, sign in CORNER_SIGNS do
-		local p = camera:WorldToViewportPoint(cf * (half * sign))
-		if p.Z <= 0 then
-			continue
-		end
-		any = true
-		local x, y = p.X - origin.X, p.Y - origin.Y
-		minX, maxX = math.min(minX, x), math.max(maxX, x)
-		minY, maxY = math.min(minY, y), math.max(maxY, y)
-	end
-	if not any then
-		return fallback.X, fallback.Y, fallback.X, fallback.Y
-	end
-	return minX, minY, maxX, maxY
 end
 
 local function ApplyOptions(indicator: Indicator, options: Options?)
@@ -264,7 +241,7 @@ local function StepIndicator(camera: Camera, origin: Vector2, size: Vector2, now
 	if onScreen then
 		local minX, minY, maxX, maxY
 		if cf and bounds then
-			minX, minY, maxX, maxY = ProjectBounds(camera, origin, cf, bounds, pos)
+			minX, minY, maxX, maxY = ScreenBounds.Project(camera, origin, cf, bounds, pos)
 		else
 			minX, minY, maxX, maxY = pos.X, pos.Y, pos.X, pos.Y
 		end

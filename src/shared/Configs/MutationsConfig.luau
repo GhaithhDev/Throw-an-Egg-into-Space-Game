@@ -2,46 +2,47 @@
 --[[
 	MutationsConfig
 
-	The mutations: Gold, Diamond and Rainbow. A nest egg can spawn mutated; the
-	player steals it, hatches it, and gets the same mutation on the animal,
-	which then earns and sells for the mutation's Multiplier times as much.
+	Gold, Diamond and Rainbow animals: how often each turns up, what it's worth
+	and how it looks. The server rolls once per throw (ThrowService);
+	its egg, the animal won and everything done with it after (placing, riding,
+	selling, gifting, fusing) keep that roll, saved as Mutation beside the
+	animal's name. A fuse keeps the rarest mutation among the pets put in (Best).
 
-	Every egg and animal has a recoloured copy per mutation in
-	ServerStorage.ServerAssets.Eggs.<Mutation> and
-	ServerAssets.Animals.<Mutation>, built in Studio. MutationModels picks the copy,
-	so code never reaches into those folders itself.
+	Adding one: a name in ORDER, an entry in Mutations, its model folders under
+	ServerStorage.ServerAssets.Eggs and .Animals, and its pictures in AnimalsConfig's
+	MutationImages.
 
-	Rainbow animal and egg copies carry Tags.RainbowAnimal / Tags.RainbowEgg
-	and cycle their colours on the client (RainbowController);
-	MutationsConfig.Rainbow drives that.
+	Ported from Steal An Egg.
 ]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
 
 local C = Color3.fromRGB
 
 local MutationsConfig = {}
 
 -- Every mutation, weakest first. Each name is also the name of its model
--- folder under ServerAssets.Eggs and ServerAssets.Animals.
+-- folder under ServerStorage.ServerAssets.Eggs and ServerAssets.Animals.
 MutationsConfig.ORDER = { "Gold", "Diamond", "Rainbow" }
 
 export type Mutation = {
 	DisplayName: string,
-	-- The mutation's signature colour: the glow on a mutated egg lying in the
-	-- world, and the name text.
+	-- The mutation's signature colour, for its name text.
 	Color: Color3,
 	-- Optional UIGradient in Shared.Assets.Gradients laid over the name text
 	-- in place of Color, for a mutation one flat colour can't show.
 	LabelGradient: string?,
-	-- Optional fill see-through (0-1) for this mutation's egg glow, in place
-	-- of EggHighlight.FillTransparency. 1 keeps only the outline, so a fill
-	-- doesn't tint over the egg's own colours.
-	HighlightFillTransparency: number?,
-	-- Chance (0-1) that a freshly spawned nest egg comes out with this
-	-- mutation. 0.05 = 5%. The chances add up, so keep their sum below 1.
-	EggChance: number,
-	-- How much more the hatched animal earns per second and sells for than a
-	-- normal one of the same size (x2 = double). Its egg sells for this much
-	-- more too.
+	-- Optional CollectionService tag for a held animal's Tool, for a mutation
+	-- with a live effect (RainbowController). Its model templates carry their
+	-- tag already, but a held animal's parts sit straight in the Tool.
+	ToolTag: string?,
+	-- Chance (0-1) that a thrown egg's animal has this mutation. 0.05 = 5%. The
+	-- chances add up, so keep their sum below 1.
+	Chance: number,
+	-- How much more the animal earns per second and sells for than a normal
+	-- one of the same size (2 = double).
 	Multiplier: number,
 }
 
@@ -49,35 +50,24 @@ MutationsConfig.Mutations = {
 	Gold = {
 		DisplayName = "Gold",
 		Color = C(255, 190, 20),
-		EggChance = 0.3,
+		Chance = 0.3,
 		Multiplier = 2,
 	},
 	Diamond = {
 		DisplayName = "Diamond",
 		Color = C(85, 200, 255),
-		EggChance = 0.2,
+		Chance = 0.2,
 		Multiplier = 3,
 	},
 	Rainbow = {
 		DisplayName = "Rainbow",
 		Color = C(255, 255, 255),
 		LabelGradient = "Rainbow",
-		HighlightFillTransparency = 1,
-		EggChance = 0.1,
+		ToolTag = Tags.RainbowAnimal,
+		Chance = 0.1,
 		Multiplier = 5,
 	},
 } :: { [string]: Mutation }
-
--- The glow on a mutated egg lying in an area (nest or dropped), in its
--- mutation's Color, so it can be spotted from across the map. Eggs whose
--- rarity already has a highlight (EggsConfig.RARITY_HIGHLIGHT_COLORS) keep
--- that one instead.
-MutationsConfig.EggHighlight = {
-	-- How see-through the fill is, 0 (solid) to 1 (invisible).
-	FillTransparency = 0.6,
-	-- How see-through the outline is, 0 (solid) to 1 (invisible).
-	OutlineTransparency = 0,
-}
 
 -- Attribute on each recoloured part of a Rainbow animal or egg: the
 -- brightness (HSV value, 0-1) it keeps while its hue cycles. Parts without
@@ -129,7 +119,12 @@ function MutationsConfig.GetMultiplier(mutation: any): number
 	return if MutationsConfig.IsMutation(mutation) then MutationsConfig.Mutations[mutation].Multiplier else 1
 end
 
--- What an egg or animal is called with its mutation in front ("Gold
+-- The tag a held animal's Tool gets for `mutation`, nil for none.
+function MutationsConfig.GetToolTag(mutation: any): string?
+	return if MutationsConfig.IsMutation(mutation) then MutationsConfig.Mutations[mutation].ToolTag else nil
+end
+
+-- What an animal is called with its mutation in front ("Gold
 -- Chicken"), or just its name for a normal one.
 function MutationsConfig.DisplayName(name: string, mutation: any): string
 	if not MutationsConfig.IsMutation(mutation) then
@@ -146,15 +141,15 @@ function MutationsConfig.Best(a: string?, b: string?): string?
 	return if Rank(b) > Rank(a) then b else a
 end
 
--- The mutation a freshly spawned nest egg comes out with, or nil for a normal
--- one. One roll against the chances stacked rarest first, so each mutation
--- gets exactly its EggChance. Server only.
-function MutationsConfig.RollEggMutation(rng: Random): string?
+-- A hatched animal's mutation, or nil for a normal one. One roll against the
+-- chances stacked rarest first, so each mutation gets exactly its Chance.
+-- Server only.
+function MutationsConfig.Roll(rng: Random): string?
 	local roll = rng:NextNumber()
 	local stacked = 0
 	for index = #MutationsConfig.ORDER, 1, -1 do
 		local name = MutationsConfig.ORDER[index]
-		stacked += MutationsConfig.Mutations[name].EggChance
+		stacked += MutationsConfig.Mutations[name].Chance
 		if roll < stacked then
 			return name
 		end
