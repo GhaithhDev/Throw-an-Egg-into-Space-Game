@@ -23,9 +23,9 @@
 	A random event spawns naturally every
 	EventsConfig.SECONDS_BETWEEN_NATURAL_EVENTS (events that last longer than
 	that are warned about and left out of the rotation), and the admin panel's
-	SpawnEvent row (AdminService) can start one at any time. The countdown to
-	the next natural spawn is written to
-	Workspace.Functional.CountdownPart.SurfaceGui.Frame.EventSpawnTimer.
+	SpawnEvent row (AdminService) can start one at any time. There is no
+	countdown sign in the world on purpose; only the chat warnings before a
+	spawn announce it.
 ]]
 
 --//Services
@@ -68,7 +68,6 @@ local activeLightingId: string? = nil
 local naturalEventIds: { string } = {}
 local nextNaturalEventAt = 0
 local nextNaturalEventId: string? = nil
-local spawnTimerLabel: TextLabel? = nil
 
 local function GetEventModule(id: string)
 	local module = eventModules[id]
@@ -330,8 +329,6 @@ end
 -- warnings can name it.
 local function ScheduleNaturalEvent(spawnAt: number)
 	nextNaturalEventAt = spawnAt
-	-- Replicated for the HUD's SessionTime countdown.
-	activeEventsFolder:SetAttribute("NextNaturalEventAt", spawnAt)
 	nextNaturalEventId = PickNaturalEventId()
 	if nextNaturalEventId then
 		task.spawn(WarnBeforeNaturalEvent, spawnAt, nextNaturalEventId)
@@ -355,31 +352,9 @@ local function TickNaturalSpawn(now: number)
 	end
 end
 
--- The sign is built in Studio, so it may not exist (or not yet) - look it up
--- until found and skip quietly otherwise.
-local function GetSpawnTimerLabel(): TextLabel?
-	if spawnTimerLabel and spawnTimerLabel.Parent then
-		return spawnTimerLabel
-	end
-	local functional = Workspace:FindFirstChild("Functional")
-	local countdownPart = functional and functional:FindFirstChild("CountdownPart")
-	local surfaceGui = countdownPart and countdownPart:FindFirstChild("SurfaceGui")
-	local frame = surfaceGui and surfaceGui:FindFirstChild("Frame")
-	spawnTimerLabel = frame and frame:FindFirstChild("EventSpawnTimer") :: TextLabel?
-	return spawnTimerLabel
-end
-
-local function UpdateSpawnTimerLabel(now: number)
-	local label = GetSpawnTimerLabel()
-	if label then
-		label.Text = `Event Spawns in {TimeFormat.FormatClock(nextNaturalEventAt - now)}s`
-	end
-end
-
 local function Tick()
 	local now = Workspace:GetServerTimeNow()
 	TickNaturalSpawn(now)
-	UpdateSpawnTimerLabel(now)
 
 	for id, eventData in activeEvents do
 		local secondsLeft = eventData.EndsAt - now

@@ -7,6 +7,8 @@
 	the name is spelled out it goes and the rest comes in one after another
 	(REVEAL_DETAIL_STAGGER apart):
 	  Rarity    fades in under the name in its rarity gradient
+	  Odds      beside it, at the same time: "1 in X", counting up from
+	            "1 in 1" in the rarity gradient (ThrowRevealOdds.CountUp)
 	  Income    pops in and counts up from $0 to the animal's $/s
 	  Size      pops in: the size tier and roll ("LARGE x3.4") in the tier's
 	            colour
@@ -15,7 +17,7 @@
 	  Continue  fades in, then keeps breathing until the card goes
 
 	Reads from StarterGui.ThrowGui:
-	  Reveal   Rarity, Income, Size, Continue, Skip (TextLabels); New (badge
+	  Reveal   Rarity, Odds, Income, Size, Continue, Skip (TextLabels); New (badge
 	           Frame, centre-anchored); Spark (hidden GuiBurst template)
 ]]
 
@@ -25,6 +27,7 @@ local TweenService = game:GetService("TweenService")
 
 --//Configs
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
+local AreasConfig = require(ReplicatedStorage.Shared.Configs.AreasConfig)
 local ThrowConfig = require(ReplicatedStorage.Shared.Configs.ThrowConfig)
 
 --//Packages
@@ -37,6 +40,7 @@ local RarityGradient = require(ReplicatedStorage.Shared.Packages.RarityGradient)
 local TweenUtils = require(ReplicatedStorage.Shared.Packages.TweenUtils)
 
 --//Modules
+local ThrowRevealOdds = require(script.Parent.ThrowRevealOdds)
 local ThrowSounds = require(script.Parent.ThrowSounds)
 local ThrowState = require(script.Parent.ThrowState)
 
@@ -52,6 +56,7 @@ type Element = {
 local revealFrame: GuiObject
 local spark: GuiObject
 local rarityElement: Element
+local odds: Element
 local income: Element
 local size: Element
 local new: Element
@@ -135,6 +140,19 @@ local function ShowRarity(rarity: string?)
 	Fade(rarityElement, true, ThrowConfig.REVEAL_RARITY_FADE_TIME)
 end
 
+-- The real odds, counting up (no line for an animal its area doesn't list).
+local function ShowOdds(result: ThrowConfig.Result, rarity: string?)
+	local shown = AreasConfig.GetShownOdds(result.Area, result.AnimalName)
+	if not shown then
+		return
+	end
+	local label = odds.Gui :: TextLabel
+	label.Text = ThrowRevealOdds.Text(1)
+	RarityGradient.Apply(label, rarity)
+	Fade(odds, true, ThrowConfig.REVEAL_RARITY_FADE_TIME)
+	task.spawn(ThrowRevealOdds.CountUp, label, shown, RarityGradient.Color(rarity))
+end
+
 local function FormatIncome(moneyPerSecond: number): string
 	return (ThrowConfig.REVEAL_INCOME_TEXT:gsub("{money}", NumberFormat.Format(moneyPerSecond)))
 end
@@ -193,6 +211,7 @@ function ThrowRevealDetails.Bind(frame: GuiObject)
 	revealFrame = frame
 	spark = frame:WaitForChild("Spark") :: GuiObject
 	rarityElement = Element("Rarity")
+	odds = Element("Odds")
 	income = Element("Income")
 	size = Element("Size")
 	new = Element("New")
@@ -204,7 +223,7 @@ end
 
 function ThrowRevealDetails.Hide()
 	CancelTweens()
-	for _, element in { rarityElement, income, size, new, continue, skip } do
+	for _, element in { rarityElement, odds, income, size, new, continue, skip } do
 		Reset(element)
 	end
 end
@@ -225,6 +244,7 @@ end
 function ThrowRevealDetails.Show(result: ThrowConfig.Result): boolean
 	local rarity = AnimalsConfig.GetRarity(result.AnimalName)
 	ShowRarity(rarity)
+	ShowOdds(result, rarity)
 	if not Stagger() then
 		return false
 	end

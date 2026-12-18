@@ -12,9 +12,11 @@
 --//Services
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 --//Configs
 local AreasConfig = require(ReplicatedStorage.Shared.Configs.AreasConfig)
+local ThrowConfig = require(ReplicatedStorage.Shared.Configs.ThrowConfig)
 
 --//Modules
 local TemplateLoans = require(script.Parent.Parent.Templates.TemplateLoans)
@@ -91,25 +93,68 @@ function ThrowProps.BuildEgg(area: string, size: number): Model?
 	return template and ThrowProps.BuildProp(template, size)
 end
 
--- The first area's egg, `size` studs long, welded into the character's right
--- hand and parented to it; nil without a hand or a model. The caller tracks it.
-function ThrowProps.HoldEgg(character: Model, size: number): Model?
-	local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
-	local egg = ThrowProps.BuildEgg(AreasConfig.AreaOrder[1], size)
-	if not (egg and hand and hand:IsA("BasePart")) then
-		return nil
-	end
-	egg:PivotTo(hand.CFrame * CFrame.new(0, -(hand.Size.Y + size) / 2, 0))
-	for _, part in egg:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.Anchored = false
-			part.Massless = true
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = hand
-			weld.Part1 = part
-			weld.Parent = part
+-- The character's hands that can hold the egg: both of an R15 rig, or the
+-- right arm alone of an R6 one.
+local function Hands(character: Model): { BasePart }
+	local hands = {}
+	for _, name in { "RightHand", "LeftHand" } do
+		local hand = character:FindFirstChild(name)
+		if hand and hand:IsA("BasePart") then
+			table.insert(hands, hand)
 		end
 	end
+	if #hands == 0 then
+		local arm = character:FindFirstChild("Right Arm")
+		if arm and arm:IsA("BasePart") then
+			table.insert(hands, arm)
+		end
+	end
+	return hands
+end
+
+-- Between the palms, turned with the right hand. A lone R6 arm holds it under
+-- its end instead, `size` being the egg's length.
+local function BetweenHands(hands: { BasePart }, size: number): CFrame
+	if #hands == 1 then
+		local arm = hands[1]
+		return arm.CFrame * CFrame.new(0, -(arm.Size.Y + size) / 2, 0)
+	end
+	local middle = Vector3.zero
+	for _, hand in hands do
+		middle += hand.Position
+	end
+	return hands[1].CFrame.Rotation + middle / #hands
+end
+
+-- The grip offset turned into world space by the character's facing, so
+-- "forward" stays in front of the body however the arms are posed. Roblox's
+-- forward is -Z, the config's is +Z.
+local function GripOffset(root: BasePart): Vector3
+	local offset = ThrowConfig.HELD_EGG_GRIP_OFFSET
+	return root.CFrame:VectorToWorldSpace(Vector3.new(offset.X, offset.Y, -offset.Z))
+end
+
+-- The first area's egg, `size` studs long, held between the character's hands
+-- (shifted by ThrowConfig.HELD_EGG_GRIP_OFFSET) and parented to it; nil
+-- without hands, a root part or a model. It's placed at the hands
+-- every frame rather than welded to one, so it stays between the palms whatever
+-- the avatar's size and however the arms move. The caller tracks it; the
+-- following stops when it's destroyed.
+function ThrowProps.HoldEgg(character: Model, size: number): Model?
+	local hands = Hands(character)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local egg = ThrowProps.BuildEgg(AreasConfig.AreaOrder[1], size)
+	if not (egg and #hands > 0 and root and root:IsA("BasePart")) then
+		return nil
+	end
+	local function Follow()
+		egg:PivotTo(BetweenHands(hands, size) + GripOffset(root))
+	end
+	Follow()
+	local following = RunService.PreRender:Connect(Follow)
+	egg.Destroying:Once(function()
+		following:Disconnect()
+	end)
 	egg.Parent = character
 	return egg
 end
@@ -136,6 +181,12 @@ end
 -- hasn't been fetched yet.
 function ThrowProps.BuildAnimal(animalName: string, scale: number, mutation: string?): Model?
 	local template = TemplateLoans.Get("Animal", animalName, mutation)
+	return template and ThrowProps.BuildProp(template, nil, scale)
+end
+
+-- Like BuildAnimal, but never waits: nil while the model hasn't been fetched.
+function ThrowProps.PeekAnimal(animalName: string, scale: number, mutation: string?): Model?
+	local template = TemplateLoans.Peek("Animal", animalName, mutation)
 	return template and ThrowProps.BuildProp(template, nil, scale)
 end
 

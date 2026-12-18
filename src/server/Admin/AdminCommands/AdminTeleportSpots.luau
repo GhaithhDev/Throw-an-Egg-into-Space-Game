@@ -6,8 +6,11 @@
 
 	  Base     the admin's own base (TeleportToBase does the work)
 	  <area>   any area in AreasConfig.AreaOrder: the middle of its floor
-	           (Workspace.Functional.AreaFloors.<area>), stood on whatever
-	           ground a ray straight down finds there.
+	           (Workspace.Functional.AreaFloors.<area>), stood on whatever of
+	           that area's floating decorations a ray straight down finds
+	           there. The ray stays within the area's own band, so it never
+	           lands on the layer above. With nothing under the middle, the
+	           admin is put at the floor's height and falls.
 
 	The client's picker lists the same ids (AdminController's Destinations).
 ]]
@@ -54,10 +57,10 @@ local function AreaCFrame(area: string): CFrame?
 	params.FilterDescendantsInstances = PlayerCharacters()
 	params.RespectCanCollide = true
 
-	local height = AdminConfig.AREA_TELEPORT_RAY_HEIGHT
+	local height = AreasConfig.AREA_HEIGHT * AdminConfig.AREA_TELEPORT_RAY_SPAN
 	local point = floor.Position
 	local origin = Vector3.new(point.X, point.Y + height, point.Z)
-	local hit = Workspace:Raycast(origin, Vector3.new(0, -height * 2, 0), params)
+	local hit = Workspace:Raycast(origin, Vector3.new(0, -height, 0), params)
 	local ground = if hit then hit.Position else point
 	local look = floor.CFrame.LookVector * Vector3.new(1, 0, 1)
 	return CFrame.lookAt(ground, ground + (if look.Magnitude > 1e-3 then look.Unit else Vector3.zAxis))

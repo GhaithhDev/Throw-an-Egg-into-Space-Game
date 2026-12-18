@@ -20,14 +20,16 @@
 	                                   and settles upright
 	  Hatch    ThrowHatchController    the size climb ("[1 in N]", BIG, LARGE) and
 	                                   the hatch
-	  Reveal   ThrowRevealController   the animal is standing there; the camera
+	  Reveal   ThrowRevealController   black silhouettes of the area's animals
+	                                   flick past and land on the one won
+	                                   (ThrowRevealSpin); the camera
 	                                   pulls out while its name spells out, then
 	                                   the card fills in; a press sends
 	                                   Throw.Finish behind a circle transition and
 	                                   the server puts the animal in their hand
 
 	What they share: ThrowState (the phase, instances to clean up), ThrowWorld (the
-	ground, the stack, the landing spot), ThrowPlayer (holding the character
+	ground, the spot thrown from and landed on), ThrowPlayer (holding the character
 	still), ThrowCamera (every camera move), ThrowProps (egg, trail and animal
 	models), ThrowInput (the next press) and ThrowSounds. Flight also has ThrowEgg
 	(the egg and its transforms), ThrowHeightCounter, ThrowAreaBanner,
@@ -83,7 +85,9 @@ local ThrowFlightWind = require(script.Parent.ThrowFlightWind)
 local ThrowHeightCounter = require(script.Parent.ThrowHeightCounter)
 local ThrowInput = require(script.Parent.ThrowInput)
 local ThrowPlayer = require(script.Parent.ThrowPlayer)
+local ThrowPowerChoice = require(script.Parent.ThrowPowerChoice)
 local ThrowProps = require(script.Parent.ThrowProps)
+local ThrowRevealSpin = require(script.Parent.ThrowRevealSpin)
 local ThrowSky = require(script.Parent.ThrowSky)
 local ThrowSpeedLines = require(script.Parent.ThrowSpeedLines)
 local ThrowState = require(script.Parent.ThrowState)
@@ -129,6 +133,7 @@ local function Cleanup()
 
 	local _, humanoid, root = ThrowPlayer.GetRig()
 	ThrowCamera.Restore(humanoid)
+	ThrowPlayer.Show()
 	ThrowPlayer.Unlock(root)
 	SetHUDAway(false)
 	PopupController.SetBlocked(HUD_HOLD, false)
@@ -158,7 +163,7 @@ local function PlayOut(result: ThrowConfig.Result, heldEgg: Model?, root: BasePa
 	end
 	ThrowHeightCounter.Dismiss()
 	local hatched = ThrowHatchController.Play(result, landing)
-	return hatched ~= nil and ThrowRevealController.Play(result, landing, hatched)
+	return hatched ~= nil and ThrowRevealController.Play(result, landing)
 end
 
 -- The phases in order.
@@ -171,7 +176,9 @@ local function RunSequence(character: Model, humanoid: Humanoid, root: BasePart)
 	BlackBars.Show()
 
 	ThrowState.Phase = "Throwing"
-	local result = ThrowReleaseController.Play(character, section)
+	-- nil = full Power, read on the server: a client copy of Power can lag behind
+	-- (a slow join, a gain mid-aim) and must never shorten a throw by accident.
+	local result = ThrowReleaseController.Play(character, section, if ThrowPowerChoice.IsMax() then nil else ThrowPowerChoice.Get())
 	if not ThrowState.Is("Throwing") then
 		return
 	elseif not result then
@@ -181,6 +188,7 @@ local function RunSequence(character: Model, humanoid: Humanoid, root: BasePart)
 
 	ThrowState.Phase = "Playing"
 	ThrowProps.PrefetchAnimal(result.AnimalName, result.Mutation)
+	ThrowRevealSpin.Prefetch(result)
 	ThrowAimController.Stop()
 	BlackBars.Hide()
 	if PlayOut(result, heldEgg, root, feet, forward) then

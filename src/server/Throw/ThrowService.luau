@@ -7,8 +7,11 @@
 	hatch and reveal - but everything that decides what the player wins is rolled
 	here, on Throw.Request:
 
-	  height    the player's Power and the timing section they stopped on
-	            (ThrowConfig.GetPeakHeight)
+	  height    the Power thrown with and the timing section they stopped on
+	            (ThrowConfig.GetPeakHeight). The client only gets a say in
+	            the section (the most it can claim is green) and the Power,
+	            which is capped to PlayerData.Power - the power adjuster can
+	            only turn a throw down
 	  area      the one that height is in (AreasConfig.GetAreaAtHeight)
 	  animal    a weighted pick from that area (AreasConfig.RollAnimal)
 	  mutation  MutationsConfig.Roll
@@ -65,8 +68,9 @@ local TrainingService
 
 local ThrowService = {}
 
--- ToolGiven: the timeout already handed the Tool over.
-type Pending = { AnimalId: string, Height: number, ToolGiven: boolean? }
+-- ToolGiven: the timeout already handed the Tool over. TurnedDown: thrown
+-- with less than full Power (the power adjuster), so falling short was chosen.
+type Pending = { AnimalId: string, Height: number, TurnedDown: boolean, ToolGiven: boolean? }
 
 local pending: { [Player]: Pending } = {}
 -- os.clock() before which the player's next Request is refused.
@@ -135,7 +139,7 @@ local function CanThrow(player: Player): boolean
 		Notify.Send(player, "error", ThrowConfig.TOO_SOON_TEXT)
 		return false
 	end
-	if TrainingService.IsLocked(player) or MountService.GetRiddenAnimalId(player) then
+	if TrainingService.IsLocked(player) or TrainingService.IsTransitioning(player) or MountService.GetRiddenAnimalId(player) then
 		return false
 	end
 	if DataManager.GetData(player) == nil or not IsReadyInHub(player) then
@@ -148,13 +152,24 @@ local function CanThrow(player: Player): boolean
 	return true
 end
 
-local function RollHeight(player: Player, section: number): number
+-- The Power the throw uses: what the client asked for (its power adjuster),
+-- capped to the player's real Power - turning it down is allowed, going over
+-- never is. Anything that isn't a sane number means full Power.
+local function ResolvePower(player: Player, requested: unknown): number
+	local power = DataManager.Get(player, "Power") or 0
+	if typeof(requested) ~= "number" or requested ~= requested then
+		return power
+	end
+	return math.clamp(requested, 0, power)
+end
+
+local function RollHeight(player: Player, section: number, power: number): number
 	local forced = forcedArea[player]
 	if forced then
 		forcedArea[player] = nil
 		return AreasConfig.GetAreaStart(forced) + AreasConfig.AREA_HEIGHT / 2
 	end
-	return ThrowConfig.GetPeakHeight(DataManager.Get(player, "Power") or 0, section)
+	return ThrowConfig.GetPeakHeight(power, section)
 end
 
 -- Saves `height` if it's the player's best. The first throw ever sets it without
@@ -169,8 +184,8 @@ local function TrySetRecord(player: Player, height: number): boolean
 end
 
 -- Every roll of the throw, and the save. Nil if the profile couldn't take it.
-local function Roll(player: Player, section: number): ThrowConfig.Result?
-	local height = RollHeight(player, section)
+local function Roll(player: Player, section: number, power: number): ThrowConfig.Result?
+	local height = RollHeight(player, section, power)
 	local area = AreasConfig.GetAreaAtHeight(height)
 	local animalName = AreasConfig.RollAnimal(area, rng)
 	local mutation = MutationsConfig.Roll(rng)
@@ -199,18 +214,24 @@ local function Roll(player: Player, section: number): ThrowConfig.Result?
 	}
 end
 
-local function OnRequest(player: Player, section: unknown): ThrowConfig.Result?
+local function OnRequest(player: Player, section: unknown, requestedPower: unknown): ThrowConfig.Result?
 	-- The table lookup also refuses fractions, NaN and anything off the bar.
 	if typeof(section) ~= "number" or ThrowConfig.TIMING_SECTIONS[section] == nil or not CanThrow(player) then
 		return nil
 	end
-	local result = Roll(player, section)
+	local power = ResolvePower(player, requestedPower)
+	local result = Roll(player, section, power)
 	if not result then
 		return nil
 	end
 
 	nextThrowAt[player] = os.clock() + ThrowConfig.GetMinSequenceTime(result.Height)
-	local entry: Pending = { AnimalId = result.AnimalId, Height = result.Height }
+	local entry: Pending = {
+		AnimalId = result.AnimalId,
+		Height = result.Height,
+		-- Only a number the client actually sent counts; nil means full Power.
+		TurnedDown = typeof(requestedPower) == "number" and power < (DataManager.Get(player, "Power") or 0),
+	}
 	pending[player] = entry
 	task.delay(ThrowConfig.MAX_SEQUENCE_TIME, ExpireIfStill, player, entry)
 	FunnelAnalytics.LogThrowLanded(player, result.Area)
@@ -241,7 +262,9 @@ local function OnFinish(player: Player)
 	if humanoid and tool then
 		humanoid:EquipTool(tool)
 	end
-	OfferAfterNearMiss(player, current.Height)
+	if not current.TurnedDown then
+		OfferAfterNearMiss(player, current.Height)
+	end
 end
 
 local function WatchCharacter(player: Player)

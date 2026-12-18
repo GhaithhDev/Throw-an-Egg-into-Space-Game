@@ -38,8 +38,8 @@ TrainingConfig.POWER_TICK_INTERVAL = 1 -- seconds between Power-stat gains while
 
 -- Where a training player stands, relative to the plot's TrainingCFrame
 -- marker (the rack's pivot): this offset in the marker's own space, turned
--- to face away from the rack, so the curl shows from the plot. The marker's -Z
--- (its LookVector) is the rack's front.
+-- to face the rack, so they curl at it. The marker's -Z (its LookVector) is
+-- the rack's front.
 -- The Y lets gravity settle them on the floor (the lock only pins X/Z).
 TrainingConfig.STAND_OFFSET = Vector3.new(0, -3.5, -7.5)
 
@@ -75,6 +75,13 @@ TrainingConfig.TRIGGER_RADIUS = 6.5
 TrainingConfig.RANGE_RING_MODEL = "TrainingRangeRing"
 TrainingConfig.RANGE_RING_LIFT = 0.05
 TrainingConfig.RANGE_RING_FLOOR_RAY = 30
+-- The ring turns round its centre and shines: bright bands run round it,
+-- lighting each dash from its Studio colour up to RANGE_RING_SHINE_COLOR.
+TrainingConfig.RANGE_RING_SPIN_SPEED = 25 -- degrees a second the ring turns
+TrainingConfig.RANGE_RING_SHINE_COLOR = Color3.fromRGB(255, 255, 255) -- a dash's colour under a band's middle
+TrainingConfig.RANGE_RING_SHINE_SPEED = 200 -- degrees a second the bands run round the ring (on top of its turn)
+TrainingConfig.RANGE_RING_SHINE_BANDS = 2 -- how many bands go round at once, evenly spaced
+TrainingConfig.RANGE_RING_SHINE_WIDTH = 45 -- degrees either side of a band's middle that it still lights
 
 -- Whether `position` is inside the trigger zone of the rack at `marker`
 -- (the plot's TrainingCFrame), so the server's check and the ring agree.
@@ -82,6 +89,15 @@ function TrainingConfig.IsInTriggerRange(marker: Vector3, position: Vector3): bo
 	local offset = (position - marker) * Vector3.new(1, 0, 1)
 	return offset.Magnitude <= TrainingConfig.TRIGGER_RADIUS
 end
+
+-- Stepping on and off the barbell (walking into the ring, Leave, a jump)
+-- happens behind the black circle transition (UIEffects/CircleTransition):
+-- it closes over TIME seconds, the player is moved while it's black, and it
+-- opens again after HOLD more seconds (also over TIME).
+TrainingConfig.TRANSITION = {
+	TIME = 0.3,
+	HOLD = 0.15,
+}
 
 TrainingConfig.RELEASE_COOLDOWN = 1 -- seconds after a jump-release before re-triggering is allowed
 

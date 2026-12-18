@@ -3,23 +3,25 @@
 	ThrowRevealController
 
 	Reveal (port of Throw Food's ThrowRevealController). On the hatch's flash
-	the animal is standing where the egg was (ThrowRevealAnimal), and the
-	camera cuts close on the egg's spot, then pulls slowly out to frame it
-	(ThrowCamera.RevealPull), a drum roll building under it. Higher rarities
+	black silhouettes of the area's animals flick past where the egg was and
+	land on the one won, still black (ThrowRevealSpin). Then the camera pulls
+	slowly out from the spin's view to frame it (ThrowCamera.RevealPull), a drum roll building under it. Higher rarities
 	take longer (ThrowRevealHype).
 
 	The card (ThrowGui.Reveal) comes up on the cut with only the name on it, as
 	dashes, spelling itself out over the pull-out (ThrowRevealName), and "Tap
 	to skip" under it: a press jumps straight to the end. When the last letter
 	lands the moment is sold all at once: the name's rarity gradient and
-	sparks, a rarity-coloured burst on the animal and a glow under it, a
+	sparks, the black draining off the animal (ThrowRevealSilhouette), a
+	rarity-coloured burst on it and a glow under it, a
 	camera kick and shake, a vibration, the rarity's sting and hype - and the
 	animal hops for joy. The rest of the card follows (ThrowRevealDetails), and
 	once Continue is up a press ends the throw.
 
 	Reads from StarterGui.ThrowGui:
-	  Reveal   Frame; see ThrowRevealName and ThrowRevealDetails
-	  Flash    Frame; see ThrowRevealHype
+	  Reveal     Frame; see ThrowRevealName and ThrowRevealDetails
+	  Flash      Frame; see ThrowRevealHype
+	  SpinOdds   TextLabel; see ThrowRevealOdds
 ]]
 
 --//Services
@@ -40,13 +42,15 @@ local CameraShakeController = require(script.Parent.Parent.Camera.CameraShakeCon
 
 --//Modules
 local ThrowCamera = require(script.Parent.ThrowCamera)
-local ThrowHatchController = require(script.Parent.ThrowHatchController)
 local ThrowLandingController = require(script.Parent.ThrowLandingController)
 local ThrowInput = require(script.Parent.ThrowInput)
 local ThrowRevealAnimal = require(script.Parent.ThrowRevealAnimal)
 local ThrowRevealDetails = require(script.Parent.ThrowRevealDetails)
 local ThrowRevealHype = require(script.Parent.ThrowRevealHype)
 local ThrowRevealName = require(script.Parent.ThrowRevealName)
+local ThrowRevealOdds = require(script.Parent.ThrowRevealOdds)
+local ThrowRevealSilhouette = require(script.Parent.ThrowRevealSilhouette)
+local ThrowRevealSpin = require(script.Parent.ThrowRevealSpin)
 local ThrowSounds = require(script.Parent.ThrowSounds)
 local ThrowState = require(script.Parent.ThrowState)
 
@@ -94,9 +98,10 @@ end
 
 -- The camera, drum roll and name, from the cut until the last letter (or a
 -- skip). Returns false if the reveal ended first.
-local function PlayZoom(result: ThrowConfig.Result, hatched: ThrowHatchController.Hatched, facing: Vector3, animal: Model?, zoomTime: number): boolean
+local function PlayZoom(result: ThrowConfig.Result, facing: Vector3, animal: Model?, zoomTime: number): boolean
+	ThrowRevealOdds.FadeSpin()
 	if animal then
-		local skipCamera = ThrowCamera.RevealPull(hatched.Center, hatched.Size, animal, facing, zoomTime)
+		local skipCamera = ThrowCamera.RevealPull(animal, facing, zoomTime)
 		OpenCard(result)
 		local drumroll = StartDrumroll(zoomTime)
 		ThrowRevealDetails.ShowSkip()
@@ -121,6 +126,7 @@ local function Celebrate(rarity: string?, animal: Model?)
 	ThrowRevealName.Complete(rarity)
 	ThrowRevealHype.Play(rarity, color)
 	if animal then
+		ThrowRevealSilhouette.Flood(animal)
 		ThrowRevealAnimal.Burst(animal, color)
 		ThrowRevealAnimal.Glow(animal, color)
 		task.spawn(ThrowRevealAnimal.Hop, animal)
@@ -135,20 +141,24 @@ function ThrowRevealController.Bind(gui: ScreenGui)
 	ThrowRevealName.Bind(revealFrame)
 	ThrowRevealDetails.Bind(revealFrame)
 	ThrowRevealHype.Bind(gui, revealFrame)
+	ThrowRevealOdds.Bind(gui, revealFrame)
 	revealFrame.Visible = false
 end
 
--- Plays the reveal for `result` where the egg hatched (`hatched`, on
--- `landing`'s ground, seen from its facing) and waits for the press. Returns
--- whether it was pressed - false if the sequence ended first.
-function ThrowRevealController.Play(result: ThrowConfig.Result, landing: ThrowLandingController.Landing, hatched: ThrowHatchController.Hatched): boolean
+-- Plays the reveal for `result` where the egg hatched (on `landing`'s
+-- ground, seen from its facing) and waits for the press. Returns whether it
+-- was pressed - false if the sequence ended first.
+function ThrowRevealController.Play(result: ThrowConfig.Result, landing: ThrowLandingController.Landing): boolean
 	if not ThrowState.Is("Playing") then
 		return false
 	end
 	ThrowState.Phase = "Reveal"
 	local rarity = AnimalsConfig.GetRarity(result.AnimalName)
 	local animal = ThrowRevealAnimal.Spawn(result, landing.Ground, landing.Facing)
-	if not PlayZoom(result, hatched, landing.Facing, animal, ThrowRevealHype.ZoomTime(rarity)) then
+	if animal and not ThrowRevealSpin.Play(result, animal, landing.Ground, landing.Facing) then
+		return false
+	end
+	if not PlayZoom(result, landing.Facing, animal, ThrowRevealHype.ZoomTime(rarity)) then
 		return false
 	end
 	Celebrate(rarity, animal)
@@ -160,6 +170,7 @@ end
 
 function ThrowRevealController.Hide()
 	ThrowRevealDetails.Hide()
+	ThrowRevealOdds.Hide()
 	ThrowRevealHype.Clear()
 	if revealFrame then
 		revealFrame.Visible = false

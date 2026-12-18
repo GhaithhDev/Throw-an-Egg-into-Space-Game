@@ -13,7 +13,7 @@
 	                toward SetFovTarget's (speed feel, slow-mo)
 	  FrameOn       eases to a fixed framing of a point and drifts there (the
 	                egg's climb and hatch)
-	  RevealPull    from close on the egg's spot, pull out to the animal, drift
+	  RevealPull    from the spin's view, pull out to the animal, drift
 	  Restore       back to following the player's character
 
 	Shots that run on their own every frame go through Drive: bound at the
@@ -201,6 +201,23 @@ function ThrowCamera.Framing(center: Vector3, size: number, facing: Vector3, dis
 	return center + facing * away + Vector3.yAxis * away * height
 end
 
+-- How far from the middle of a box (`box`, `size`) to stand, seen from
+-- `facing` (flat, from the box toward the camera), for what faces the camera
+-- to fill `fill` of the screen at the base field of view: its height, or its
+-- width across the view, whichever needs more room, plus half its depth so
+-- the near side isn't in the lens. Long animals seen head-on stay close
+-- rather than being framed by their length.
+function ThrowCamera.FitDistance(box: CFrame, size: Vector3, facing: Vector3, fill: number): number
+	local camera = Workspace.CurrentCamera
+	local look = box:VectorToObjectSpace(facing)
+	local width = math.abs(look.Z) * size.X + math.abs(look.X) * size.Z
+	local depth = math.abs(look.X) * size.X + math.abs(look.Z) * size.Z
+	local halfTall = math.tan(math.rad(ThrowCamera.BaseFov()) / 2)
+	local aspect = camera.ViewportSize.X / math.max(camera.ViewportSize.Y, 1)
+	local fit = math.max(size.Y / 2 / halfTall, width / 2 / (halfTall * aspect))
+	return fit / fill + depth / 2
+end
+
 -- Eases from wherever the camera is to looking at `getTarget()` from
 -- `getEye()` over `time` (both re-read every frame, so a growing egg stays
 -- framed), then keeps drifting there until the next Drive.
@@ -219,34 +236,34 @@ function ThrowCamera.FrameOn(getEye: () -> Vector3, getTarget: () -> Vector3, ti
 	end)
 end
 
--- Cuts to close on `fromCenter` (a spot `fromSize` across) on a narrow field
--- of view, then over `zoomTime` pulls out (slow, faster, slow) and widens back
--- to the base to frame `subject` from `facing` (flat, from the subject toward
--- the camera), swung REVEAL_CAMERA_ANGLE to the side. Keeps drifting there
--- until the next Drive. Doesn't yield; returns what skips straight to the
--- end of the pull.
-function ThrowCamera.RevealPull(fromCenter: Vector3, fromSize: number, subject: Model, facing: Vector3, zoomTime: number): () -> ()
+-- From wherever the camera is (the spin's framing), over `zoomTime` pulls
+-- out (slow, faster, slow) and eases the field of view back to the base to
+-- frame `subject` from `facing` (flat, from the subject toward the camera),
+-- swung REVEAL_CAMERA_ANGLE to the side. Keeps drifting there until the next
+-- Drive. Doesn't yield; returns what skips straight to the end of the pull.
+function ThrowCamera.RevealPull(subject: Model, facing: Vector3, zoomTime: number): () -> ()
 	CancelPunch()
 	facing = CFrame.Angles(0, math.rad(ThrowConfig.REVEAL_CAMERA_ANGLE), 0):VectorToWorldSpace(facing)
 	local camera = Workspace.CurrentCamera
 	local base = ThrowCamera.BaseFov()
+	local from = camera.CFrame
+	local fromFov = camera.FieldOfView
 
 	local boundingBox, size = subject:GetBoundingBox()
 	local toTarget = boundingBox.Position
-	local toEye = ThrowCamera.Framing(
-		toTarget,
-		math.max(size.X, size.Y, size.Z),
-		facing,
-		ThrowConfig.REVEAL_CAMERA_DISTANCE,
-		ThrowConfig.REVEAL_CAMERA_HEIGHT,
-		ThrowConfig.REVEAL_CAMERA_MIN_DISTANCE
+	-- Always a pull-out: at least REVEAL_PULL_MIN_RATIO times as far as the
+	-- camera starts, even when a bigger decoy set the spin's framing.
+	local away = math.max(
+		ThrowCamera.FitDistance(boundingBox, size, facing, ThrowConfig.REVEAL_CAMERA_FILL),
+		ThrowConfig.REVEAL_CAMERA_MIN_DISTANCE,
+		(from.Position - toTarget).Magnitude * ThrowConfig.REVEAL_PULL_MIN_RATIO
 	)
-	local fromEye = ThrowCamera.Framing(fromCenter, fromSize, facing, ThrowConfig.REVEAL_ZOOM_START_DISTANCE, ThrowConfig.REVEAL_CAMERA_HEIGHT)
+	local toEye = ThrowCamera.Framing(toTarget, away, facing, 1, ThrowConfig.REVEAL_CAMERA_HEIGHT)
+	local to = CFrame.lookAt(toEye, toTarget)
 
 	local zooming = true
 	local now = 0 -- seconds into the pull, skips included
 	local skipped = 0
-	camera.FieldOfView = ThrowConfig.REVEAL_ZOOM_START_FOV
 
 	ThrowCamera.Drive(function(elapsed)
 		now = elapsed + skipped
@@ -255,9 +272,9 @@ function ThrowCamera.RevealPull(fromCenter: Vector3, fromSize: number, subject: 
 		-- Only while zooming, so Punch has the field of view to itself after.
 		if zooming then
 			zooming = progress < 1
-			camera.FieldOfView = ThrowConfig.REVEAL_ZOOM_START_FOV + (base - ThrowConfig.REVEAL_ZOOM_START_FOV) * alpha
+			camera.FieldOfView = fromFov + (base - fromFov) * alpha
 		end
-		return CFrame.lookAt(fromEye:Lerp(toEye, alpha), fromCenter:Lerp(toTarget, alpha))
+		return from:Lerp(to, alpha)
 			* ThrowCamera.Sway(now, ThrowConfig.REVEAL_DRIFT_SPEED, ThrowConfig.REVEAL_DRIFT_DISTANCE, ThrowConfig.REVEAL_DRIFT_ANGLE)
 	end)
 

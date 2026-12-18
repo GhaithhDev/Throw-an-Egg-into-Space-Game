@@ -212,8 +212,10 @@ return {
 	},
 
 	Throw = {
-		-- Function (section: number) -> ThrowConfig.Result?: throw the egg, the
-		-- timing bar stopped on that ThrowConfig.TIMING_SECTIONS index. The server
+		-- Function (section: number, power: number?) -> ThrowConfig.Result?: throw
+		-- the egg, the timing bar stopped on that ThrowConfig.TIMING_SECTIONS
+		-- index, at `power` (the power adjuster's choice; capped to
+		-- PlayerData.Power, nil = all of it). The server
 		-- rolls everything (height, area, animal, size, mutation) and saves the
 		-- animal; nil when refused (outside the hub, training, mid-throw, full).
 		Request = { Name = "ThrowRequest", Type = "Function" },

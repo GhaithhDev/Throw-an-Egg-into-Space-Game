@@ -7,9 +7,11 @@
 	height is in is a lookup (GetAreaAtHeight), the same on server and client.
 	Power (ThrowConfig.GetHeight) decides how high a throw gets.
 
-	The map is built to match: each Workspace.Map.Areas.<Area> folder and its
-	Workspace.Functional.AreaFloors.<Area> part sit with their floor at
-	GetAreaStart(area) above the hub. tools/StackAreas.luau puts them there;
+	The map is built to match: each Workspace.Map.Areas.<Area> folder is a layer
+	of floating decorations (no ground, no walls) the size of the hub and right
+	over it, at GetAreaStart(area) above the hub with its
+	Workspace.Functional.AreaFloors.<Area> part; the first area's layer floats
+	FIRST_LAYER_LIFT studs up instead of on the hub. tools/StackAreas.luau lays them out;
 	rerun it after changing AREA_HEIGHT or AreaOrder.
 
 	Areas lists each area's animals weakest first, each with its Weight: a
@@ -17,9 +19,14 @@
 	same falloff rewards hand animals out with (RollRewardAnimal). Eggs is the
 	one egg of each area: what a flying egg turns into there.
 
+	The odds a player is shown ("1 in 250" in the reveal) are the real hatch
+	chance (GetHatchChance) times the area's ODDS_SHOWN_MULTIPLIER
+	(GetShownOdds), so the same weight reads rarer the higher the area is.
+	That is presentation only: rolls never read it.
+
 	To add an area: an AreaOrder entry, its Areas list, its Eggs entry and egg
-	model, ThrowConfig.AREA_POWER, its map folder and floor, and a
-	ThrowGui.AreaBanners frame.
+	model, its ODDS_SHOWN_MULTIPLIER, ThrowConfig.AREA_POWER, its map folder and
+	floor, and a ThrowGui.AreaBanners frame.
 ]]
 
 local AreasConfig = {}
@@ -175,9 +182,33 @@ AreasConfig.Eggs = {
 	["Stormpeak Highlands"] = { Model = "Storm Griffin Egg", Color = Color3.fromRGB(255, 235, 90) },
 } :: { [string]: AreaEgg }
 
+-- How much rarer than its real hatch chance an animal is shown, per area (a
+-- multiplier on the "1 in X": 1 shows the true odds). Rising with the areas,
+-- so a later area's commonest animal still reads rarer than an earlier one's
+-- best. Display only; it never changes what hatches.
+AreasConfig.ODDS_SHOWN_MULTIPLIER = {
+	GreenFields = 1,
+	WetLands = 2,
+	SandLands = 4,
+	WildWoods = 8,
+	FrozenLands = 15,
+	LavaLands = 30,
+	OceanDepths = 60,
+	AncientLands = 120,
+	CosmicLands = 250,
+	CherryBlossom = 500,
+	["Enchanted Mushroom Forest"] = 1_000,
+	["Stormpeak Highlands"] = 2_000,
+} :: { [string]: number }
+
 -- Studs from one area's floor to the next one's. Taller than the tallest area's
 -- scenery (AncientLands, 167), so there's open sky over each.
 AreasConfig.AREA_HEIGHT = 400
+
+-- Studs over the hub's floor the first area's decorations float (it can't sit
+-- on the hub itself). tools/StackAreas.luau keeps a copy, and
+-- ThrowConfig.MIN_HEIGHT is set to clear it.
+AreasConfig.FIRST_LAYER_LIFT = 100
 
 -- From the hub's floor to the top of the last area.
 AreasConfig.TOTAL_HEIGHT = AreasConfig.AREA_HEIGHT * #AreasConfig.AreaOrder
@@ -189,6 +220,7 @@ AreasConfig.FLOORS_NAME = "AreaFloors"
 local areaIndex: { [string]: number } = {}
 for index, area in AreasConfig.AreaOrder do
 	areaIndex[area] = index
+	assert(AreasConfig.ODDS_SHOWN_MULTIPLIER[area], `AreasConfig.ODDS_SHOWN_MULTIPLIER has no entry for "{area}"`)
 end
 
 local areaOfAnimal: { [string]: string } = {}
@@ -250,6 +282,34 @@ function AreasConfig.RollAnimal(area: string, rng: Random?): string
 	return PickWeighted(animals, function(animal)
 		return animal.Weight
 	end, rng)
+end
+
+-- The real chance (0..1) that `area`'s egg hatches `animalName`: its weight
+-- over the area's total. 0 if the area doesn't list it.
+function AreasConfig.GetHatchChance(area: string, animalName: string): number
+	local animals = AreasConfig.Areas[area]
+	if not animals then
+		return 0
+	end
+	local total, weight = 0, 0
+	for _, animal in animals do
+		total += animal.Weight
+		if animal.Name == animalName then
+			weight = animal.Weight
+		end
+	end
+	return if total > 0 then weight / total else 0
+end
+
+-- The X of the "1 in X" shown for hatching `animalName` from `area`'s egg:
+-- the real odds times the area's ODDS_SHOWN_MULTIPLIER, rounded, at least 1.
+-- Nil if the area doesn't list it.
+function AreasConfig.GetShownOdds(area: string, animalName: string): number?
+	local chance = AreasConfig.GetHatchChance(area, animalName)
+	if chance <= 0 then
+		return nil
+	end
+	return math.max(1, math.round(AreasConfig.ODDS_SHOWN_MULTIPLIER[area] / chance))
 end
 
 -- How many of an area's last (rarest) animals a reward's RareOdds boosts.

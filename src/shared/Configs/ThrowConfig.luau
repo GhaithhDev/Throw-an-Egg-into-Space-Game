@@ -75,9 +75,9 @@ ThrowConfig.AREA_POWER = {
 -- Power that reaches the top of the last area; nothing goes higher.
 ThrowConfig.MAX_POWER = 200_000_000
 
--- How high a Power-0 throw goes, studs - a proper toss over the hub rather than
--- a drop at the feet.
-ThrowConfig.MIN_HEIGHT = 80
+-- How high a Power-0 throw goes, studs - a proper toss over the hub, up into
+-- the first area's floating decorations (AreasConfig.FIRST_LAYER_LIFT).
+ThrowConfig.MIN_HEIGHT = AreasConfig.FIRST_LAYER_LIFT + 30
 
 -- Studs kept clear of the top of the last area.
 ThrowConfig.TOP_MARGIN = 60
@@ -119,6 +119,23 @@ function ThrowConfig.GetHeight(power: number): number
 		end
 	end
 	return breakpoints[#breakpoints].Height
+end
+
+-- The Power a x1 throw needs to peak at `height` studs: GetHeight run
+-- backwards (the power adjuster's slider runs along height). The lowest Power
+-- that gets there, clamped to 0..MAX_POWER.
+function ThrowConfig.GetPowerForHeight(height: number): number
+	if height <= breakpoints[1].Height then
+		return breakpoints[1].Power
+	end
+	for index = 1, #breakpoints - 1 do
+		local lower, upper = breakpoints[index], breakpoints[index + 1]
+		if height <= upper.Height then
+			local progress = (height - lower.Height) / (upper.Height - lower.Height)
+			return lower.Power + (upper.Power - lower.Power) * progress
+		end
+	end
+	return breakpoints[#breakpoints].Power
 end
 
 -- How high the egg actually peaks for a throw stopped on `section`.
@@ -182,9 +199,14 @@ ThrowConfig.STANCE_CAMERA_SWAY_DISTANCE = 0.15
 ThrowConfig.STANCE_CAMERA_SWAY_ANGLE = 0.8
 ThrowConfig.STANCE_CAMERA_SWAY_SPEED = 0.3
 
--- The egg in the right hand while aiming, longest side in studs, and in flight:
--- bigger than in the hand, so it still reads from the chase camera.
-ThrowConfig.HELD_EGG_SIZE = 1.6
+-- The egg held between both hands while aiming, longest side in studs (about
+-- the gap between the palms in the hold animation), and in flight: bigger than
+-- in the hands, so it still reads from the chase camera.
+ThrowConfig.HELD_EGG_SIZE = 2
+-- Where the held egg sits relative to the point between the palms, in studs
+-- along the character's own axes: X to its right, Y up, Z forward. Forward
+-- keeps the egg clear of the bent thighs at the bottom of the hold's pump.
+ThrowConfig.HELD_EGG_GRIP_OFFSET = Vector3.new(0, 0.2, 1.7)
 ThrowConfig.FLYING_EGG_SIZE = 3
 
 -- Timing bar marker: one red -> green -> red round trip takes this long.
@@ -233,8 +255,16 @@ ThrowConfig.PRESS_SOUND = "PlaceWood"
 ThrowConfig.STING_SOUND = "Win"
 ThrowConfig.STING_PITCH = { 0.65, 0.72, 0.8, 0.9, 1, 1.12, 1.25 }
 
+-- While the bar sweeps the player holds the egg low in both hands, pumping it
+-- up and down (AnimationsConfig key, looped), easing into the pose over
+-- HOLD_FADE_TIME seconds. The throw animation takes over from it, crossfading
+-- over THROW_FADE_TIME seconds.
+ThrowConfig.HOLD_ANIMATION = "PlayerHoldEgg"
+ThrowConfig.HOLD_FADE_TIME = 0.2
+ThrowConfig.THROW_FADE_TIME = 0.12
+
 -- Throw animation (AnimationsConfig key) and the marker in it at which the egg
--- leaves the hand. If the marker never fires (the track failed to load), the egg
+-- leaves the hands. If the marker never fires (the track failed to load), the egg
 -- lets go RELEASE_FALLBACK_TIME seconds in instead, so keep that after the
 -- marker: tools/EggAnimations.luau releases 0.5s in.
 ThrowConfig.THROW_ANIMATION = "PlayerThrowUp"
@@ -257,12 +287,11 @@ ThrowConfig.FALL_TIME_BASE = 0.8
 ThrowConfig.FALL_STUDS_PER_SECOND = 2400
 ThrowConfig.FALL_TIME_MAX = 2.4
 
--- The areas are stacked over the far side of the hub, not over every spot a
--- player can stand, so on its way up the egg drifts across to the middle of the
--- stack (Functional.AreaColumn), getting there DRIFT_HEIGHT studs up, and on its
--- way down drifts back to its landing spot.
-ThrowConfig.COLUMN_NAME = "AreaColumn"
-ThrowConfig.DRIFT_HEIGHT = 340
+-- The areas are stacked right over the hub, so the egg goes straight up over
+-- the spot it's thrown from (the landing spot, LANDING_DISTANCE in front of the
+-- player) and straight back down onto it. It leaves the hands a little off that
+-- spot and eases over it within the first RELEASE_BLEND_HEIGHT studs.
+ThrowConfig.RELEASE_BLEND_HEIGHT = 8
 
 -- The egg tumbles on two axes the whole way, degrees a second each.
 ThrowConfig.EGG_SPIN_SPEED = 270 -- end over end
@@ -382,9 +411,11 @@ ThrowConfig.BANNER_SLIDE = 0.08
 ThrowConfig.AREA_SOUND = "Count"
 ThrowConfig.AREA_PITCH_STEP = 0.04
 
--- Where it comes down: LANDING_DISTANCE studs from the player, in front of them
--- if there's room, otherwise the nearest clear direction round them
--- (LANDING_DIRECTIONS are tried). Clear means floor within LANDING_STEP studs of
+-- The spot it's thrown from and comes back down on: LANDING_DISTANCE studs from
+-- the player's feet (about where the hands let go), in front of them if there's
+-- room, otherwise the nearest clear direction round them (LANDING_DIRECTIONS
+-- are tried). The player is hidden from the peak on (ThrowPlayer.Hide), so the
+-- egg and the animal never end up inside them. Clear means floor within LANDING_STEP studs of
 -- the one they stand on, and nothing solid within LANDING_CLEARANCE studs of the
 -- egg or between it and them. The reveal camera then stands wherever round the
 -- egg it can see from VIEW_DISTANCE studs away, VIEW_ANGLE degrees off the
@@ -393,7 +424,7 @@ ThrowConfig.AREA_PITCH_STEP = 0.04
 -- GROUND_RAY_DOWN under it.
 ThrowConfig.GROUND_RAY_UP = 6
 ThrowConfig.GROUND_RAY_DOWN = 60
-ThrowConfig.LANDING_DISTANCE = 13
+ThrowConfig.LANDING_DISTANCE = 4
 ThrowConfig.LANDING_DIRECTIONS = 12
 ThrowConfig.LANDING_STEP = 5
 ThrowConfig.LANDING_CLEARANCE = 4
@@ -478,20 +509,86 @@ ThrowConfig.HATCH_BURST_SOUND = "GroundSmash"
 ThrowConfig.HATCH_SHAKE = "AnimalReveal"
 ThrowConfig.HATCH_HAPTIC = Enum.HapticEffectType.GameplayExplosion
 
--- Reveal: the camera pulls out from close on the egg's spot (at a
--- REVEAL_ZOOM_START_FOV field of view, REVEAL_ZOOM_START_DISTANCE egg-sizes
--- away) to the animal's framing over the zoom time (REVEAL_ZOOM_TIME, or the
+-- The spin, between the hatch and the reveal (ThrowRevealSpin): other
+-- animals of the area flick past on the egg's spot, blacked out by
+-- Shared.Assets.VFX.<REVEAL_SILHOUETTE> (a Highlight, solid black fill),
+-- slowing down, then the animal won slams down, still black.
+ThrowConfig.REVEAL_SPIN_COUNT = 8 -- silhouettes shown before the real one (plus the rarity's ExtraCount)
+ThrowConfig.REVEAL_SPIN_INTERVAL = NumberRange.new(0.08, 0.42) -- seconds each shows, first flick to last (Quad In)
+-- Rarer prizes spin longer: ExtraCount more flicks, and the last decoy holds
+-- Tease times its interval, as if the spin might stop on it. Rarities not
+-- listed get neither.
+ThrowConfig.REVEAL_SPIN_RARITY = {
+	Epic = { ExtraCount = 1, Tease = 1.3 },
+	Legendary = { ExtraCount = 2, Tease = 1.6 },
+	Mythic = { ExtraCount = 3, Tease = 2 },
+	Secret = { ExtraCount = 4, Tease = 2.4 },
+	Cosmic = { ExtraCount = 4, Tease = 2.4 },
+	Eternal = { ExtraCount = 5, Tease = 2.8 },
+}
+-- Each flick: it swings in from REVEAL_SPIN_TURN degrees round (alternating
+-- sides) and pops from REVEAL_SPIN_POP times its size, both settling over
+-- REVEAL_SPIN_POP_TIME (Back Out); its silhouette flashes from
+-- REVEAL_SPIN_FLASH_COLOR to black over REVEAL_SPIN_FLASH_TIME; a dust puff
+-- REVEAL_SPIN_PUFF times the landing's kicks up; the camera ticks
+-- REVEAL_SPIN_FOV_PUNCH degrees; REVEAL_SPIN_SOUND plays, climbing through
+-- REVEAL_SPIN_PITCH; a REVEAL_SPIN_HAPTIC buzz.
+ThrowConfig.REVEAL_SPIN_TURN = 40 -- degrees each flick swings in from
+ThrowConfig.REVEAL_SPIN_POP = 1.3 -- size each flick pops in from, times its own
+ThrowConfig.REVEAL_SPIN_POP_TIME = 0.14 -- seconds to settle from the swing and pop
+ThrowConfig.REVEAL_SPIN_FLASH_COLOR = Color3.fromRGB(255, 255, 255) -- silhouette colour the instant each shows
+ThrowConfig.REVEAL_SPIN_FLASH_TIME = 0.12 -- seconds to fade from the flash to black
+ThrowConfig.REVEAL_SPIN_PUFF = 0.3 -- dust per flick, times the egg landing's
+ThrowConfig.REVEAL_SPIN_FOV_PUNCH = 1.5 -- degrees the field of view ticks in per flick
+ThrowConfig.REVEAL_SPIN_SOUND = "UI_Tick" -- SoundService.SFX sound per flick
+ThrowConfig.REVEAL_SPIN_PITCH = NumberRange.new(0.85, 1.5) -- its pitch, first flick to last
+ThrowConfig.REVEAL_SPIN_HAPTIC = Enum.HapticEffectType.UIClick
+-- The camera through the spin: in front of the spot, back far enough for the
+-- biggest animal in it to fill REVEAL_SPIN_CAMERA_FILL of the screen (what
+-- faces the camera, not its length; at least REVEAL_SPIN_CAMERA_MIN_DISTANCE
+-- studs), REVEAL_SPIN_CAMERA_HEIGHT of that distance up, eased to over
+-- REVEAL_SPIN_CAMERA_TIME seconds, then creeping REVEAL_SPIN_CAMERA_PUSH (a
+-- fraction of that distance) closer by the landing.
+ThrowConfig.REVEAL_SPIN_CAMERA_FILL = 0.5 -- share of the screen the biggest animal fills
+ThrowConfig.REVEAL_SPIN_CAMERA_MIN_DISTANCE = 10 -- studs
+ThrowConfig.REVEAL_SPIN_CAMERA_HEIGHT = 0.3 -- camera height, as a fraction of its distance
+ThrowConfig.REVEAL_SPIN_CAMERA_TIME = 0.35 -- seconds to ease from the egg's framing
+ThrowConfig.REVEAL_SPIN_CAMERA_PUSH = 0.15 -- fraction of the distance it creeps in by the landing
+-- The landing: after REVEAL_SPIN_LAND_GAP seconds of an empty spot, the animal
+-- won drops from REVEAL_SPIN_LAND_DROP times its height up over
+-- REVEAL_SPIN_LAND_DROP_TIME (Quad In), its silhouette flashing, and hits
+-- squashed REVEAL_SPIN_LAND_SQUASH, springing back (SQUASH_SPRING,
+-- SQUASH_DAMPING) with a dust burst REVEAL_SPIN_LAND_DUST times the egg's, a
+-- REVEAL_SPIN_LAND_FOV_PUNCH degree kick, the REVEAL_SPIN_LAND_SHAKE preset,
+-- REVEAL_SPIN_LAND_SOUND and a REVEAL_SPIN_LAND_HAPTIC. It holds
+-- REVEAL_SPIN_LAND_HOLD seconds (counted from the hit) before the pull-out.
+ThrowConfig.REVEAL_SPIN_LAND_GAP = 0.1 -- seconds the spot stays empty before the slam
+ThrowConfig.REVEAL_SPIN_LAND_DROP = 0.8 -- drop height, times the animal's height
+ThrowConfig.REVEAL_SPIN_LAND_DROP_TIME = 0.14 -- seconds to fall
+ThrowConfig.REVEAL_SPIN_LAND_SQUASH = 0.3 -- squash on the hit (0 none, 1 flat)
+ThrowConfig.REVEAL_SPIN_LAND_DUST = 0.8 -- dust on the hit, times the egg landing's
+ThrowConfig.REVEAL_SPIN_LAND_FOV_PUNCH = 5 -- degrees the field of view kicks in on the hit
+ThrowConfig.REVEAL_SPIN_LAND_SHAKE = "AnimalReveal" -- CameraShakePresets name
+ThrowConfig.REVEAL_SPIN_LAND_SOUND = "GroundSmash" -- SoundService.SFX sound
+ThrowConfig.REVEAL_SPIN_LAND_HAPTIC = Enum.HapticEffectType.GameplayCollision
+ThrowConfig.REVEAL_SPIN_LAND_HOLD = 0.65 -- seconds held after the hit before the pull-out
+-- The black drains off over REVEAL_SILHOUETTE_FLOOD_TIME seconds as the name completes.
+ThrowConfig.REVEAL_SILHOUETTE = "RevealSilhouette"
+ThrowConfig.REVEAL_SILHOUETTE_FLOOD_TIME = 0.35
+
+-- Reveal: the camera pulls out from the spin's view to the animal's framing
+-- over the zoom time (REVEAL_ZOOM_TIME, or the
 -- rarity's REVEAL_HYPE ZoomTime): in front of it, swung REVEAL_CAMERA_ANGLE
--- degrees to one side, REVEAL_CAMERA_DISTANCE times its largest side away (at
--- least REVEAL_CAMERA_MIN_DISTANCE), REVEAL_CAMERA_HEIGHT of that up, then
+-- degrees to one side, back far enough for it to fill REVEAL_CAMERA_FILL of
+-- the screen (at least REVEAL_CAMERA_MIN_DISTANCE studs), REVEAL_CAMERA_HEIGHT
+-- of that distance up, then
 -- drifting. ThrowGui.Reveal spells the name out over the zoom (one "_" per
 -- letter, REVEAL_LETTER_SOUND climbing through REVEAL_LETTER_PITCH) with a
 -- drum roll under it; a press skips to the end.
 ThrowConfig.REVEAL_ZOOM_TIME = 1.6
-ThrowConfig.REVEAL_ZOOM_START_DISTANCE = 1.4
-ThrowConfig.REVEAL_ZOOM_START_FOV = 40
-ThrowConfig.REVEAL_CAMERA_DISTANCE = 1.6
-ThrowConfig.REVEAL_CAMERA_MIN_DISTANCE = 8
+ThrowConfig.REVEAL_CAMERA_FILL = 0.4 -- share of the screen the animal fills at the end of the pull-out (below the spin's, so it's wider)
+ThrowConfig.REVEAL_PULL_MIN_RATIO = 1.25 -- the pull-out ends at least this many times as far away as it starts
+ThrowConfig.REVEAL_CAMERA_MIN_DISTANCE = 10 -- studs, so a tiny animal isn't shot from inside the lens
 ThrowConfig.REVEAL_CAMERA_HEIGHT = 0.35
 ThrowConfig.REVEAL_CAMERA_ANGLE = 25
 ThrowConfig.REVEAL_DRIFT_DISTANCE = 0.12
@@ -566,7 +663,7 @@ ThrowConfig.REVEAL_RAYS_SPREAD = 1.1
 ThrowConfig.REVEAL_RAYS_PERIOD = 6
 
 -- Then the rest of the card, REVEAL_DETAIL_STAGGER apart: Rarity fades in under
--- the name; Income pops in and counts up from $0 over REVEAL_INCOME_COUNT_TIME;
+-- the name, its "1 in X" odds beside it (REVEAL_ODDS_* below); Income pops in and counts up from $0 over REVEAL_INCOME_COUNT_TIME;
 -- Size shows the size tier ("LARGE") in its colour; NEW! bursts in the first
 -- time this animal's been had, spinning REVEAL_BADGE_SPIN degrees into place
 -- with REVEAL_BADGE_SPARKS sparks. Last, Continue fades in and breathes
@@ -593,6 +690,49 @@ ThrowConfig.REVEAL_CONTINUE_FADE_TIME = 0.3
 ThrowConfig.REVEAL_CONTINUE_PULSE = 1.06
 ThrowConfig.REVEAL_CONTINUE_PULSE_TIME = 0.8
 
+-- "1 in X" odds (AreasConfig.GetShownOdds). {odds} is X: below
+-- ODDS_COMMAS_BELOW it's written in full with commas ("1 in 2,500"), above it
+-- shortened ("1 in 4.9M").
+ThrowConfig.ODDS_TEXT = "1 in {odds}"
+ThrowConfig.ODDS_COMMAS_BELOW = 100_000
+-- What the spin's odds read while the animal won is still a silhouette.
+ThrowConfig.ODDS_HIDDEN_TEXT = "1 in ???"
+
+-- The spin's odds (ThrowGui.SpinOdds, over the silhouettes): each decoy's
+-- "1 in X" in its rarity gradient pops in from REVEAL_ODDS_FLICK_POP times its
+-- size and tilts REVEAL_ODDS_FLICK_TILT degrees to the side the silhouette
+-- swings from, settling over REVEAL_SPIN_POP_TIME. The animal won slams in as
+-- ODDS_HIDDEN_TEXT from REVEAL_ODDS_LAND_POP times its size over
+-- REVEAL_ODDS_LAND_POP_TIME seconds, then trembles REVEAL_ODDS_TREMBLE degrees
+-- (REVEAL_ODDS_TREMBLE_SPEED shakes a second) until the pull-out, where it
+-- fades over REVEAL_ODDS_FADE_TIME seconds.
+ThrowConfig.REVEAL_ODDS_FLICK_POP = 1.35
+ThrowConfig.REVEAL_ODDS_FLICK_TILT = 8
+ThrowConfig.REVEAL_ODDS_LAND_POP = 1.8
+ThrowConfig.REVEAL_ODDS_LAND_POP_TIME = 0.3
+ThrowConfig.REVEAL_ODDS_TREMBLE = 3
+ThrowConfig.REVEAL_ODDS_TREMBLE_SPEED = 18
+ThrowConfig.REVEAL_ODDS_FADE_TIME = 0.25
+
+-- The card's odds (Reveal.Odds, beside Rarity): fades in with Rarity and
+-- counts up from "1 in 1" to the real X over REVEAL_ODDS_COUNT_TIME seconds
+-- (quick, then settling) while REVEAL_ODDS_COUNT_SOUND ticks every
+-- REVEAL_ODDS_TICK_INTERVAL seconds, climbing through REVEAL_ODDS_TICK_PITCH.
+-- When it lands it pops to REVEAL_ODDS_DONE_POP times its size over
+-- REVEAL_ODDS_DONE_POP_TIME seconds with REVEAL_ODDS_DONE_SOUND; odds of
+-- REVEAL_ODDS_SPARKS_FROM or rarer also burst REVEAL_ODDS_SPARKS sparks.
+ThrowConfig.REVEAL_ODDS_COUNT_TIME = 0.8
+ThrowConfig.REVEAL_ODDS_COUNT_SOUND = "UI_Tick"
+ThrowConfig.REVEAL_ODDS_TICK_INTERVAL = 0.05
+ThrowConfig.REVEAL_ODDS_TICK_PITCH = NumberRange.new(0.9, 1.7)
+ThrowConfig.REVEAL_ODDS_DONE_POP = 1.3
+ThrowConfig.REVEAL_ODDS_DONE_POP_TIME = 0.3
+ThrowConfig.REVEAL_ODDS_DONE_SOUND = "Count"
+ThrowConfig.REVEAL_ODDS_SPARKS_FROM = 1_000
+ThrowConfig.REVEAL_ODDS_SPARKS = 12
+-- How far the sparks fly, as a fraction of the reveal card's size.
+ThrowConfig.REVEAL_ODDS_SPARK_DISTANCE = 0.25
+
 -- Seconds after a hyped reveal's sting that its cheer plays.
 ThrowConfig.CHEER_DELAY = 0.15
 
@@ -610,13 +750,13 @@ function ThrowConfig.GetFallTime(height: number): number
 	return math.min(ThrowConfig.FALL_TIME_BASE + height / ThrowConfig.FALL_STUDS_PER_SECOND, ThrowConfig.FALL_TIME_MAX)
 end
 
--- Where the egg is `height` studs above the hub's floor (`hubY`) on its way
--- between `ground` (the hand, or the landing spot) and the stack of areas: over
--- `ground` when level with it, over `column` from DRIFT_HEIGHT studs up.
-function ThrowConfig.GetFlightPoint(ground: Vector3, column: Vector3, hubY: number, height: number): Vector3
-	local alpha = math.clamp((hubY + height - ground.Y) / ThrowConfig.DRIFT_HEIGHT, 0, 1)
-	local drift = alpha * alpha * (3 - 2 * alpha)
-	return Vector3.new(ground.X + (column.X - ground.X) * drift, hubY + height, ground.Z + (column.Z - ground.Z) * drift)
+-- Where the egg is `height` studs above the hub's floor (`hubY`), thrown up
+-- from `hand` over `spot` (the landing spot): over the hand when level with it,
+-- straight over the spot from RELEASE_BLEND_HEIGHT studs above the hand.
+function ThrowConfig.GetFlightPoint(hand: Vector3, spot: Vector3, hubY: number, height: number): Vector3
+	local alpha = math.clamp((hubY + height - hand.Y) / ThrowConfig.RELEASE_BLEND_HEIGHT, 0, 1)
+	local blend = alpha * alpha * (3 - 2 * alpha)
+	return Vector3.new(hand.X + (spot.X - hand.X) * blend, hubY + height, hand.Z + (spot.Z - hand.Z) * blend)
 end
 
 -- The soonest, in seconds after a throw `height` studs high, that the same

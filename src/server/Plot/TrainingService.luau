@@ -9,10 +9,13 @@
 	     upgrade your barbell!" toast and drives the "!" over the sign.
 	  2. Proximity lock: when a plot owner's root comes within
 	     TrainingConfig.TRIGGER_RADIUS of their TrainingCFrame marker (the
-	     dashed ring the client draws round the rack), they're stood in front of
-	     it (TrainingConfig.STAND_OFFSET), empty-handed but for the rack's
-	     barbell (HeldBarbell), and held there (position re-anchored
-	     every Heartbeat) until they jump, take out a tool or press Leave (RequestLeave),
+	     dashed ring the client draws round the rack), their screen closes
+	     behind a circle transition (TrainingConfig.TRANSITION) and, once it's
+	     covered, they're stood in front of it facing it
+	     (TrainingConfig.STAND_OFFSET), empty-handed but for the rack's barbell
+	     (HeldBarbell), and held there (position re-anchored every Heartbeat)
+	     until they jump or press Leave (RequestLeave) - both step off behind
+	     the same transition - or take out a tool (at once),
 	     gaining TrainingConfig.Levels[TrainingLevel].PowerPerSecond into
 	     PlayerData.Power every POWER_TICK_INTERVAL while locked. Power is
 	     how high they can throw the egg (ThrowConfig.GetHeight). The curl
@@ -81,6 +84,9 @@ local TrainingService = {}
 type Lock = { anchorCFrame: CFrame, toolWatch: RBXScriptConnection }
 
 local lockedPlayers: { [Player]: Lock } = {}
+-- Players whose screen is closing before they step on or off the barbell, so
+-- the proximity check and a spammed Leave or jump don't start another.
+local transitioning: { [Player]: true } = {}
 local cooldownUntil: { [Player]: number } = {}
 
 local X2Boost = TrainingConfig.X2Boost
@@ -152,7 +158,7 @@ local function SetupPlayer(player: Player)
 
 		humanoid.StateChanged:Connect(function(_, newState)
 			if newState == Enum.HumanoidStateType.Jumping and lockedPlayers[player] then
-				TrainingService.ReleaseLock(player)
+				TrainingService.Leave(player)
 			end
 		end)
 	end
@@ -222,6 +228,12 @@ function TrainingService.IsLocked(player: Player): boolean
 	return lockedPlayers[player] ~= nil
 end
 
+-- Whether `player`'s screen is closing to step on or off the barbell; a throw
+-- started now would be covered by the circle (ThrowService refuses it).
+function TrainingService.IsTransitioning(player: Player): boolean
+	return transitioning[player] == true
+end
+
 function TrainingService.ReleaseLock(player: Player)
 	local lock = lockedPlayers[player]
 	if not lock then
@@ -243,15 +255,44 @@ function TrainingService.ReleaseLock(player: Player)
 	TutorialService.CompleteSection(player, "Leave")
 end
 
--- Where a training player stands: STAND_OFFSET from the rack's marker, their
--- back to it (flat), so the curl faces the way they came.
+-- Where a training player stands: STAND_OFFSET from the rack's marker,
+-- facing it (flat), so they curl at the rack.
 local function GetStandCFrame(marker: BasePart): CFrame
 	local position = marker.CFrame:PointToWorldSpace(TrainingConfig.STAND_OFFSET)
 	local target = Vector3.new(marker.Position.X, position.Y, marker.Position.Z)
 	if (target - position).Magnitude < 1e-3 then
 		return CFrame.new(position) * marker.CFrame.Rotation
 	end
-	return CFrame.lookAt(position, position * 2 - target)
+	return CFrame.lookAt(position, target)
+end
+
+-- Closes `player`'s screen behind the circle transition and runs `covered`
+-- once it's black (the server's wait stands in for the client's grow; the
+-- hold leaves room for the change to replicate before it opens again).
+local function BehindTransition(player: Player, covered: () -> ())
+	local transition = TrainingConfig.TRANSITION
+	transitioning[player] = true
+	Net:RemoteEvent(RemoteConfig.UIEffects.CircleTransition.Name):FireClient(player, transition.TIME, transition.HOLD)
+	task.delay(transition.TIME, function()
+		transitioning[player] = nil
+		if player.Parent == Players then
+			covered()
+		end
+	end)
+end
+
+-- Steps `player` off the barbell behind the transition (Leave, a jump). A
+-- lock that's already gone or been replaced by the time it's covered is left alone.
+function TrainingService.Leave(player: Player)
+	local lock = lockedPlayers[player]
+	if not lock or transitioning[player] then
+		return
+	end
+	BehindTransition(player, function()
+		if lockedPlayers[player] == lock then
+			TrainingService.ReleaseLock(player)
+		end
+	end)
 end
 
 local function LockPlayer(player: Player, marker: BasePart)
@@ -283,13 +324,29 @@ local function LockPlayer(player: Player, marker: BasePart)
 	TutorialService.CompleteSection(player, "Train")
 end
 
+-- Puts `player` on the barbell behind the transition. Whatever changed while
+-- the screen closed (died, respawned, started a throw, lost the plot) is
+-- rechecked once it's covered.
+local function EnterTraining(player: Player)
+	local character = player.Character
+	BehindTransition(player, function()
+		if player.Character ~= character or lockedPlayers[player] or ThrowService.IsMidThrow(player) then
+			return
+		end
+		local marker = GetTrainingMarker(player)
+		if marker then
+			LockPlayer(player, marker)
+		end
+	end)
+end
+
 ------------------------------------------------------------------------
 -- Loops
 ------------------------------------------------------------------------
 
 local function CheckProximity()
 	for _, player in Players:GetPlayers() do
-		if lockedPlayers[player] then
+		if lockedPlayers[player] or transitioning[player] then
 			continue
 		end
 		if (cooldownUntil[player] or 0) > os.clock() or ThrowService.IsMidThrow(player) then
@@ -304,7 +361,7 @@ local function CheckProximity()
 
 		local rootPart = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if rootPart and TrainingConfig.IsInTriggerRange(marker.Position, rootPart.Position) then
-			LockPlayer(player, marker)
+			EnterTraining(player)
 		end
 	end
 end
@@ -442,6 +499,7 @@ function TrainingService.Start(Services)
 			lockedPlayers[player] = nil
 		end
 		cooldownUntil[player] = nil
+		transitioning[player] = nil
 		x2BoostUntil[player] = nil
 		x2NextAllowedAt[player] = nil
 		x2BoostToken[player] = nil
@@ -449,7 +507,7 @@ function TrainingService.Start(Services)
 
 	Net:Connect(RemoteConfig.Training.RequestUpgrade.Name, OnRequestUpgrade)
 	Net:Connect(RemoteConfig.Training.RequestX2Boost.Name, OnRequestX2Boost)
-	Net:Connect(RemoteConfig.Training.RequestLeave.Name, TrainingService.ReleaseLock)
+	Net:Connect(RemoteConfig.Training.RequestLeave.Name, TrainingService.Leave)
 	AffordabilityService.Register("TrainingUpgrade", GetNextUpgrade)
 
 	RunService.Heartbeat:Connect(Update)

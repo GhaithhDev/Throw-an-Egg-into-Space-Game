@@ -2,11 +2,9 @@
 	SessionTimeController
 
 	Drives HUD.SessionTime (and its Amount text layered on top): counts down
-	to whichever comes first of the next playtime reward unlocking or the next
-	natural event spawning. The event time is published by the server as an
-	attribute (ReplicatedStorage.ActiveEvents.NextNaturalEventAt); the reward
-	time comes from PlayerData's PlaytimeSessionStartedAt and
-	PlaytimeRewardsConfig.
+	to the next playtime reward unlocking, from PlayerData's
+	PlaytimeSessionStartedAt and PlaytimeRewardsConfig. Event spawns are not
+	counted down on the HUD on purpose; they just arrive.
 ]]
 
 --//Services
@@ -50,11 +48,6 @@ local function GetNextRewardAt(startedAtValue: ValueBase?, now: number): number?
 	return nil
 end
 
-local function GetAttributeTime(instance: Instance?, attribute: string): number?
-	local value = instance and instance:GetAttribute(attribute)
-	return if typeof(value) == "number" then value else nil
-end
-
 function SessionTimeController.Start()
 	local label = UIRef.Await({ "HUD", "SessionTime" }) :: TextLabel
 	local amount = label:WaitForChild("Amount") :: TextLabel
@@ -63,25 +56,13 @@ function SessionTimeController.Start()
 	task.spawn(function()
 		while true do
 			local now = Workspace:GetServerTimeNow()
-			-- Listed in tie-break order: the first of equal times wins.
-			local candidates = {
-				{ "Event spawn", GetAttributeTime(ReplicatedStorage:FindFirstChild("ActiveEvents"), "NextNaturalEventAt") },
-				{ "Reward", GetNextRewardAt(playerData:FindFirstChild(STARTED_AT_KEY) :: ValueBase?, now) },
-			}
-
-			local soonestPrefix, soonestAt = nil, math.huge
-			for _, candidate in candidates do
-				local at = candidate[2]
-				if at and at > now and at < soonestAt then
-					soonestPrefix, soonestAt = candidate[1], at
-				end
-			end
+			local rewardAt = GetNextRewardAt(playerData:FindFirstChild(STARTED_AT_KEY) :: ValueBase?, now)
 
 			-- Hidden until the tutorial is done, so it doesn't compete with the
 			-- tutorial's own prompts.
-			label.Visible = soonestPrefix ~= nil and PlayerDataClient.Get("TutorialCompleted") == true
-			if soonestPrefix then
-				local text = `{soonestPrefix} in {FormatCountdown(soonestAt - now)}`
+			label.Visible = rewardAt ~= nil and PlayerDataClient.Get("TutorialCompleted") == true
+			if rewardAt then
+				local text = `Reward in {FormatCountdown(rewardAt - now)}`
 				label.Text = text
 				amount.Text = text
 			end

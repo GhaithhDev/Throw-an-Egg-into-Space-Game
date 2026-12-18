@@ -92,7 +92,16 @@ local function OnRequestTemplate(player: Player, kind: any, name: any, mutation:
 	if not folder then
 		return false
 	end
-	if folder:FindFirstChild(key) then
+	local existing = folder:FindFirstChild(key)
+	if existing then
+		-- Asked for again, so it's about to be shown: move it to the back of the
+		-- line, or a burst of other requests (the hatch spin's decoys) could
+		-- drop it just before it's needed.
+		local loans = animalLoans[player]
+		local index = loans and table.find(loans, existing)
+		if loans and index then
+			table.insert(loans, table.remove(loans, index))
+		end
 		return true
 	end
 

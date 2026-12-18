@@ -10,11 +10,16 @@
 	(pivot at its centre); only the dashes' distance from the centre is
 	changed, so restyle the ring in Studio. TrainingController spawns it with
 	the owner's rack, so nobody else sees it.
+
+	It turns slowly round its centre, and bright bands of light run round it
+	faster than it turns: each dash lights from its Studio colour up to
+	RANGE_RING_SHINE_COLOR as a band passes over it.
 ]]
 
 --//Services
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 --//Configs
@@ -38,6 +43,40 @@ local function LayOut(ring: Model, radius: number)
 			dash.CFrame = center * CFrame.new(placed.X, relative.Y, placed.Z) * relative.Rotation
 		end
 	end
+end
+
+-- How lit a dash at `angle` (degrees round the ring) is with the shine bands
+-- at `shine`: 1 under a band's middle, fading to 0 at RANGE_RING_SHINE_WIDTH
+-- either side.
+local function ShineAt(angle: number, shine: number): number
+	local spacing = 360 / TrainingConfig.RANGE_RING_SHINE_BANDS
+	local fromBand = (angle - shine) % spacing
+	local distance = math.min(fromBand, spacing - fromBand)
+	return math.clamp(1 - distance / TrainingConfig.RANGE_RING_SHINE_WIDTH, 0, 1) ^ 2
+end
+
+-- Spins `ring` about its pivot `rest` and runs the shine round it every frame,
+-- until it's destroyed.
+local function Animate(ring: Model, rest: CFrame)
+	local dashes: { { Part: BasePart, Angle: number, Color: Color3 } } = {}
+	for _, dash in ring:GetChildren() do
+		if dash:IsA("BasePart") then
+			local offset = rest:PointToObjectSpace(dash.Position)
+			table.insert(dashes, { Part = dash, Angle = math.deg(math.atan2(offset.Z, offset.X)), Color = dash.Color })
+		end
+	end
+	local started = os.clock()
+	local connection = RunService.PreRender:Connect(function()
+		local elapsed = os.clock() - started
+		ring:PivotTo(rest * CFrame.Angles(0, math.rad(TrainingConfig.RANGE_RING_SPIN_SPEED * elapsed), 0))
+		local shine = TrainingConfig.RANGE_RING_SHINE_SPEED * elapsed
+		for _, dash in dashes do
+			dash.Part.Color = dash.Color:Lerp(TrainingConfig.RANGE_RING_SHINE_COLOR, ShineAt(dash.Angle, shine))
+		end
+	end)
+	ring.Destroying:Once(function()
+		connection:Disconnect()
+	end)
 end
 
 -- The height of the floor under the rack at `marker`: the first solid
@@ -74,6 +113,7 @@ function TrainingRangeRing.Spawn(parent: Instance, marker: CFrame, fallbackY: nu
 	ring:PivotTo(CFrame.new(center.X, floorY + TrainingConfig.RANGE_RING_LIFT, center.Z))
 	LayOut(ring, TrainingConfig.TRIGGER_RADIUS)
 	ring.Parent = parent
+	Animate(ring, ring:GetPivot())
 	return ring
 end
 

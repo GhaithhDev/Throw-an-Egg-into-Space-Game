@@ -2,9 +2,11 @@
 --[[
 	ThrowReleaseController
 
-	Throw: the section the bar stopped on goes to the server (Throw.Request),
-	which rolls the whole result, while the throw animation plays. The egg leaves
-	the hand at the animation's Release marker. Ported from Throw Food.
+	Throw: the section the bar stopped on and the Power to throw with
+	(ThrowPowerChoice) go to the server (Throw.Request), which rolls the whole
+	result, while the throw animation takes over from the
+	hold: one deep swing down, then a two-handed heave straight up. The egg
+	leaves the hands at the animation's Release marker. Ported from Throw Food.
 ]]
 
 --//Services
@@ -21,6 +23,7 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local AnimationController = require(script.Parent.Parent.Animation.AnimationController)
 
 --//Modules
+local ThrowAimController = require(script.Parent.ThrowAimController)
 local ThrowCamera = require(script.Parent.ThrowCamera)
 local ThrowSounds = require(script.Parent.ThrowSounds)
 local ThrowState = require(script.Parent.ThrowState)
@@ -29,11 +32,11 @@ local ThrowReleaseController = {}
 
 -- Sends the request without waiting on it; the returned function yields for the
 -- answer (nil if the server refused, or the throw ended first).
-local function RequestResult(section: number): () -> ThrowConfig.Result?
+local function RequestResult(section: number, power: number?): () -> ThrowConfig.Result?
 	local result: ThrowConfig.Result? = nil
 	local answered = false
 	task.spawn(function()
-		local ok, value = pcall(Net.Invoke, Net, RemoteConfig.Throw.Request.Name, section)
+		local ok, value = pcall(Net.Invoke, Net, RemoteConfig.Throw.Request.Name, section, power)
 		result = if ok then value else nil
 		answered = true
 	end)
@@ -64,11 +67,18 @@ local function WaitForRelease(track: AnimationTrack?)
 	end
 end
 
--- Throws for `section`. Returns the server's result once the egg is leaving the
+-- Throws for `section` at `power` (nil = full Power). Returns the server's result once the egg is leaving the
 -- hand, or nil if the server refused the throw.
-function ThrowReleaseController.Play(character: Model, section: number): ThrowConfig.Result?
-	local awaitResult = RequestResult(section)
-	local track = AnimationController.Play(character, ThrowConfig.THROW_ANIMATION, false, Enum.AnimationPriority.Action4)
+function ThrowReleaseController.Play(character: Model, section: number, power: number?): ThrowConfig.Result?
+	local awaitResult = RequestResult(section, power)
+	local track = AnimationController.Play(
+		character,
+		ThrowConfig.THROW_ANIMATION,
+		false,
+		Enum.AnimationPriority.Action4,
+		ThrowConfig.THROW_FADE_TIME
+	)
+	ThrowAimController.StopHold(ThrowConfig.THROW_FADE_TIME)
 	WaitForRelease(track)
 	local result = awaitResult()
 	if result and ThrowState.Is("Throwing") then

@@ -18,8 +18,8 @@ local GuiScaleUtils = require(ReplicatedStorage.Shared.Packages.GuiScaleUtils)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local TweenUtils = require(ReplicatedStorage.Shared.Packages.TweenUtils)
 
---//Controllers
-local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
+--//Modules
+local ThrowPowerChoice = require(script.Parent.ThrowPowerChoice)
 
 local ThrowPlusShowcase = {}
 
@@ -35,10 +35,10 @@ local strokeTransparency: number
 -- hides a later one.
 local generation = 0
 
--- "+5 power" / "-10 power": the Power thrown with x (the section's
+-- "+5 power" / "-10 power": the Power thrown with (ThrowPowerChoice) x (the section's
 -- multiplier - 1).
 local function BonusText(section: number): string
-	local power = PlayerDataClient.Get("Power") or 0
+	local power = ThrowPowerChoice.Get()
 	local bonus = power * ((ThrowConfig.TIMING_SECTIONS[section] or 1) - 1)
 	local amount = math.abs(bonus)
 	-- Rounded before Format, which floors: 0.9 - 1 isn't exactly -0.1, and

@@ -2,9 +2,11 @@
 --[[
 	ThrowZone
 
-	Where a throw can be made from: anywhere over the hub. The hub is marked out
-	by one invisible box part in Studio, Workspace.Functional.ThrowZone, and
-	height is ignored, so a base's upper floor or a jump still counts. The client
+	Where a throw can be made from: anywhere in the hub. The hub is marked out
+	by one invisible box part in Studio, Workspace.Functional.ThrowZone, tall
+	enough that a base's upper floor or a jump still counts, but no further up:
+	the areas' floating decorations are right over the hub, and a throw from up
+	there would start above where it's meant to peak. The client
 	uses it to show the Throw Egg button, the server (ThrowService) to check a
 	request.
 
@@ -30,16 +32,15 @@ local function Find(name: string): BasePart?
 	return if part and part:IsA("BasePart") then part else nil
 end
 
--- Whether `position` is over the hub, give or take `slack` studs.
+-- Whether `position` is in the hub - over the zone's footprint and no higher
+-- than its top - give or take `slack` studs.
 function ThrowZone.Contains(position: Vector3, slack: number?): boolean
 	local zone = Find(ThrowConfig.ZONE_NAME)
-	return zone ~= nil and PartUtils.IsOverFootprint(zone, position, slack)
-end
-
--- The point on the ground the areas are stacked over, nil if it's missing.
-function ThrowZone.Column(): Vector3?
-	local column = Find(ThrowConfig.COLUMN_NAME)
-	return column and column.Position
+	if not (zone and PartUtils.IsOverFootprint(zone, position, slack)) then
+		return false
+	end
+	local top = zone.Position.Y + zone.Size.Y / 2
+	return position.Y <= top + (slack or 0)
 end
 
 return ThrowZone

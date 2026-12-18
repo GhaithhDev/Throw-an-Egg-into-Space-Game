@@ -47,9 +47,11 @@ AdminConfig.FREECAM_FAST_KEY = Enum.KeyCode.LeftShift
 AdminConfig.FREECAM_LOOK_SENSITIVITY = 0.3 -- degrees turned per pixel of mouse movement
 AdminConfig.FREECAM_STREAM_INTERVAL = 1 -- seconds between asking the server to stream in what the camera sees
 
--- Teleport to Area: lands on the middle of the area's egg floor, found by a
--- ray cast down from AREA_TELEPORT_RAY_HEIGHT studs above it.
-AdminConfig.AREA_TELEPORT_RAY_HEIGHT = 600
+-- Teleport to Area: lands on whatever of the area's decorations is under the
+-- middle of its floor, found by a ray cast down to the floor from this fraction
+-- of AreasConfig.AREA_HEIGHT above it (under 1, so it starts below the next
+-- area's layer).
+AdminConfig.AREA_TELEPORT_RAY_SPAN = 0.9
 
 ------------------------------------------------------------------
 -- Mod tab

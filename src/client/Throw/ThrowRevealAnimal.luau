@@ -94,12 +94,15 @@ function ThrowRevealAnimal.Glow(animal: Model, color: Color3)
 	end
 end
 
--- Places the animal `lift` studs above where it stands, squashed by `amount`
--- along the vertical with its bottom kept where it would be unsquashed.
-local function Pose(shape: ModelSquash.Rest, rest: CFrame, restHeight: number, lift: number, amount: number)
+-- Places a model captured as `shape` `lift` studs above its `rest` pivot
+-- (`restHeight` above its bottom), squashed by `amount` along the vertical
+-- with its bottom kept where it would be unsquashed. Shared with the spin's
+-- landing (ThrowRevealSpin).
+function ThrowRevealAnimal.Pose(shape: ModelSquash.Rest, rest: CFrame, restHeight: number, lift: number, amount: number)
 	local pivot = rest + Vector3.yAxis * (lift - restHeight * amount)
 	ModelSquash.Apply(shape, pivot, Vector3.yAxis, amount)
 end
+local Pose = ThrowRevealAnimal.Pose
 
 -- Crouch, spring up stretched, land squashed and spring back. Yields until
 -- it's settled, or stops where it is if the reveal ends.

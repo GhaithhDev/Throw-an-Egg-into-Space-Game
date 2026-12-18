@@ -2,12 +2,12 @@
 --[[
 	ThrowWorld
 
-	The hub a throw starts and ends on: what the ground is under a point, which
-	way the stack of areas is, and where the egg can come down. The player can
-	throw from anywhere in the hub, so the landing spot is looked for around them:
-	in front first, then further and further round, until one has level floor and
-	nothing solid over it or between it and them. None of this touches the flight
-	itself, which nothing in the world can stop.
+	The hub a throw starts and ends on: what the ground is under a point, and the
+	spot the egg is thrown up from and comes back down on. The areas are stacked
+	right over the hub, so that spot is just in front of the player wherever they
+	stand, or the nearest way round them with level floor and nothing solid over
+	it or between it and them. None of this touches the flight itself, which
+	nothing in the world can stop.
 
 	Only solid parts count (RespectCanCollide), never characters.
 ]]
@@ -19,9 +19,6 @@ local Workspace = game:GetService("Workspace")
 
 --//Configs
 local ThrowConfig = require(ReplicatedStorage.Shared.Configs.ThrowConfig)
-
---//Modules
-local ThrowZone = require(ReplicatedStorage.Shared.Modules.ThrowZone)
 
 local ThrowWorld = {}
 
@@ -85,14 +82,9 @@ function ThrowWorld.GroundColor(hit: RaycastResult): Color3
 	return if instance:IsA("BasePart") then instance.Color else Color3.new(1, 1, 1)
 end
 
--- What the areas are stacked over; `position` itself without one.
-function ThrowWorld.Column(position: Vector3): Vector3
-	return ThrowZone.Column() or position
-end
-
--- Flat, from `position` toward the stack.
-function ThrowWorld.TowardColumn(position: Vector3, fallback: Vector3): Vector3
-	return Flat(ThrowWorld.Column(position) - position) or Flat(fallback) or -Vector3.zAxis
+-- `look` laid flat: the way a character facing it stands.
+function ThrowWorld.Facing(look: Vector3): Vector3
+	return Flat(look) or -Vector3.zAxis
 end
 
 -- `start`, then evenly round both ways from it, nearest first (degrees).
@@ -138,8 +130,8 @@ local function FindFacing(ground: Vector3, toPlayer: Vector3): Vector3
 	return best
 end
 
--- Where the egg thrown by the player standing at `standing` (on the ground),
--- facing `forward`, comes back down.
+-- The spot the player standing at `standing` (on the ground), facing
+-- `forward`, throws the egg up from and sees it land back on.
 function ThrowWorld.FindLanding(standing: Vector3, forward: Vector3): Spot
 	for _, angle in AnglesFrom(0) do
 		local direction = Turn(forward, angle)

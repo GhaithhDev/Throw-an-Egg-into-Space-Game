@@ -98,12 +98,14 @@ return {
 	["Storm GriffinWalk"] = "rbxassetid://117915435210016",
 
 	--Other animations
-	-- The player's own moves, built by tools/EggAnimations.luau: the overhead
-	-- throw (marker "Release") and one barbell curl (looped, marker "Top").
+	-- The player's own moves, built by tools/EggAnimations.luau: the egg held in
+	-- both hands while the timing bar sweeps (looped), the two-handed heave
+	-- straight up (marker "Release") and one barbell curl (looped, marker "Top").
 	-- A "kfs:" value is unpublished and plays in Studio playtests only
 	-- (AnimationIds): publish it and put its rbxassetid here before release.
-	PlayerThrowUp = "kfs:EggAnimations/PlayerThrowUp",
-	BarbellCurl = "kfs:EggAnimations/BarbellCurl",
+	PlayerHoldEgg = "rbxassetid://138919626928706",
+	PlayerThrowUp = "rbxassetid://121212760618659",
+	BarbellCurl = "rbxassetid://77681443563464",
 
 	-- Rider pose while mounted.
 	RiderSitR15 = "rbxassetid://113419599338742",

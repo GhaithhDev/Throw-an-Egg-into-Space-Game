@@ -1,19 +1,30 @@
 --[[
 	EggAnimations (Edit mode tool, not synced by Rojo)
 
-	Builds the player's two moves as KeyframeSequences in
-	ServerStorage.EggAnimations:
-	  PlayerThrowUp  a dip with the egg swung back, then a spring onto the toes
-	                 and off the floor, hurling it straight up. The egg leaves
-	                 the hand at the "Release" marker (RELEASE_TIME, the same as
-	                 ThrowConfig's).
+	Builds the player's moves as KeyframeSequences in
+	ReplicatedStorage.Shared.Assets.KeyframeSequences.EggAnimations, where the
+	"kfs:EggAnimations/<Name>" values in AnimationsConfig play them in Studio
+	playtests (AnimationIds):
+	  PlayerHoldEgg  looped while the timing bar sweeps: the egg held low in both
+	                 hands, knees bent, the arms pumping it up to the chest and
+	                 back down between the knees, the body bobbing with them.
+	  PlayerThrowUp  from that hold, one deep swing down between the knees, then
+	                 a spring onto the toes and off the floor heaving it straight
+	                 up with both hands. The egg leaves the hands at the
+	                 "Release" marker (RELEASE_TIME, the same as ThrowConfig's).
 	  BarbellCurl    exactly one curl of one second, looped, the bar at the top
 	                 on the "Top" marker (TrainingConfig.CURL_TOP_MARKER). The
 	                 arms only swing forward and back, together, so the barbell
 	                 welded to the right hand stays in the left one too.
 
+	The egg sits between the palms (ThrowProps.HoldEgg follows the midpoint of
+	the hands), so while it's held both arms move together: the same shoulder
+	swing and elbow bend, each turned HOLD_IN degrees in toward the other. The
+	report gives the gap between the hands over every held frame; keep it near
+	ThrowConfig.HELD_EGG_SIZE.
+
 	Run it in Studio's command bar or through the MCP (Edit datamodel), publish
-	the two sequences through Open Cloud and put their ids in AnimationsConfig.
+	the sequences through Open Cloud and put their ids in AnimationsConfig.
 	Rerunning replaces them.
 
 	How it's built (as Throw Food's GenerateThrowAnimation): KEYS are hand-set
@@ -30,11 +41,15 @@
 
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 local Players = game:GetService("Players")
-local ServerStorage = game:GetService("ServerStorage")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local FOLDER = "EggAnimations"
 local FPS = 30
 local RELEASE_TIME = 0.5
+-- One pump of the hold loop, seconds.
+local HOLD_CYCLE = 0.9
+-- Degrees each arm turns in toward the other while the egg is between them.
+local HOLD_IN = 17
 
 -- Both legs the same.
 local function Legs(hip: number, knee: number, ankle: number)
@@ -52,33 +67,56 @@ local function Arms(shoulder: number, elbow: number, wrist: number, out: number)
 	}
 end
 
+-- Both arms holding the egg between them.
+local function Hold(shoulder: number, elbow: number, wrist: number)
+	return Arms(shoulder, elbow, wrist, -HOLD_IN)
+end
+
+-- The two ends of a pump, shared by the hold loop and the throw's first key so
+-- the one blends into the other.
+local PUMP_LOW = { Lean = -10, Hop = 0, Waist = { -16, 0, 0 }, Neck = { 14, 0, 0 },
+	Arms = Hold(-4, 18, 0), Legs = Legs(46, -64, 18) }
+local PUMP_HIGH = { Lean = -4, Waist = { -4, 0, 0 }, Neck = { 8, 0, 0 },
+	Arms = Hold(58, 34, -6), Legs = Legs(24, -34, 10) }
+
+-- `pose` as a key at `time`.
+local function Key(time: number, pose)
+	local key = table.clone(pose)
+	key.Time = time
+	return key
+end
+
 -- Ease is the curve into that key: "InOut" (default), "In", "Out". A key only
 -- lists what changes; everything else carries over. Marker puts a
 -- KeyframeMarker on it.
 local ANIMATIONS = {
+	PlayerHoldEgg = {
+		Loop = true,
+		Held = HOLD_CYCLE,
+		Keys = {
+			Key(0, PUMP_LOW), -- egg low between the knees
+			Key(HOLD_CYCLE / 2, PUMP_HIGH), -- pumped up to the chest, knees easing
+			Key(HOLD_CYCLE, PUMP_LOW),
+		},
+	},
 	PlayerThrowUp = {
 		Loop = false,
+		Held = RELEASE_TIME,
 		Keys = {
-			{ Time = 0, Lean = 0, Hop = 0, Waist = { 0, 0, 0 }, Neck = { 0, 0, 0 }, -- the egg in the right hand
-				Arms = Arms(0, 10, 0, 6), Legs = Legs(0, 0, 0) },
-			{ Time = 0.28, Ease = "Out", Lean = -14, Waist = { -16, -22, 0 }, Neck = { 30, 12, 0 }, -- dip, egg swung back, eyes up
-				RightShoulder = { -62, 0, 14 }, RightElbow = { 18, 0, 0 }, RightWrist = { -15, 0, 0 },
-				LeftShoulder = { 70, 0, -14 }, LeftElbow = { 25, 0, 0 },
-				Legs = Legs(62, -84, 22) },
-			{ Time = 0.36, Waist = { -18, -26, 0 }, RightShoulder = { -70, 0, 14 } }, -- held for a beat
-			{ Time = RELEASE_TIME, Ease = "In", Marker = "Release", Hop = 0.5, -- sprung straight, arm overhead
-				Lean = 4, Waist = { 12, 12, 0 }, Neck = { 28, -6, 0 },
-				RightShoulder = { 172, 0, 6 }, RightElbow = { 4, 0, 0 }, RightWrist = { 18, 0, 0 },
-				LeftShoulder = { -25, 0, -24 }, LeftElbow = { 30, 0, 0 },
-				Legs = Legs(-6, -4, -38) },
-			{ Time = 0.64, Ease = "Out", Hop = 1.1, Waist = { 16, 18, 0 }, Neck = { 34, -8, 0 }, -- carried up after it
-				RightShoulder = { 188, 0, 4 }, Legs = Legs(-10, -18, -34) },
-			{ Time = 0.84, Ease = "In", Hop = 0, Lean = -4, Waist = { 2, 6, 0 }, -- back on the floor
-				RightShoulder = { 120, 0, 26 }, RightElbow = { 22, 0, 0 }, RightWrist = { 0, 0, 0 },
-				LeftShoulder = { 12, 0, -26 }, Legs = Legs(10, -14, 4) },
+			Key(0, PUMP_LOW),
+			{ Time = 0.26, Ease = "Out", Lean = -14, Waist = { -26, 0, 0 }, Neck = { 30, 0, 0 }, -- deep swing down, eyes up
+				Arms = Hold(-14, 12, 0), Legs = Legs(72, -98, 26) },
+			{ Time = 0.34, Arms = Hold(-10, 12, 0) }, -- loaded for a beat
+			{ Time = RELEASE_TIME, Ease = "In", Marker = "Release", Hop = 0.6, -- sprung straight, both arms overhead
+				Lean = 4, Waist = { 10, 0, 0 }, Neck = { 32, 0, 0 },
+				Arms = Hold(168, 6, 16), Legs = Legs(-6, -4, -38) },
+			{ Time = 0.64, Ease = "Out", Hop = 1.1, Waist = { 14, 0, 0 }, Neck = { 36, 0, 0 }, -- hands open, carried up after it
+				Arms = Arms(176, 8, 10, 16), Legs = Legs(-10, -18, -34) },
+			{ Time = 0.84, Ease = "In", Hop = 0, Lean = -4, Waist = { 2, 0, 0 }, -- back on the floor
+				Arms = Arms(110, 24, 0, 26), Legs = Legs(10, -14, 4) },
 			{ Time = 0.94, Ease = "Out", Lean = -9, Waist = { -6, 0, 0 }, Neck = { 30, 0, 0 }, -- knees take the landing
-				RightShoulder = { 60, 0, 24 }, Legs = Legs(40, -54, 15) },
-			{ Time = 1.2, Lean = 0, Waist = { 0, 0, 0 }, Neck = { 22, 0, 0 }, -- watching it go
+				Arms = Arms(50, 24, 0, 20), Legs = Legs(40, -54, 15) },
+			{ Time = 1.2, Lean = 0, Waist = { 0, 0, 0 }, Neck = { 24, 0, 0 }, -- watching it go
 				Arms = Arms(0, 10, 0, 6), Legs = Legs(0, 0, 0) },
 		},
 	},
@@ -123,6 +161,10 @@ local STANDING = {
 }
 
 local NOT_POSED = { Time = true, Ease = true, Marker = true }
+
+-- The arm chains, for measuring the gap between the hands.
+local ARM_CHAIN = { "Shoulder", "Elbow", "Wrist" }
+local ARM_PARTS = { "UpperArm", "LowerArm", "Hand" }
 
 local EASES = {
 	In = function(a) return a * a end,
@@ -178,17 +220,39 @@ local function JointTransform(angles: { number }): CFrame
 	return CFrame.Angles(math.rad(angles[1]), math.rad(angles[2]), math.rad(angles[3]))
 end
 
+local function At(rig: Model, part: string, joint: string): CFrame
+	return (rig:FindFirstChild(part) :: any)[joint .. "RigAttachment"].CFrame
+end
+
+-- The LowerTorso relative to the HumanoidRootPart.
+local function Hips(rig: Model, values): CFrame
+	return At(rig, "HumanoidRootPart", "Root") * CFrame.Angles(math.rad(values.Lean), 0, 0) * At(rig, "LowerTorso", "Root"):Inverse()
+end
+
+-- Studs between the centres of the two hands.
+local function HandGap(rig: Model, values): number
+	local chest = Hips(rig, values) * At(rig, "LowerTorso", "Waist") * JointTransform(values.Waist) * At(rig, "UpperTorso", "Waist"):Inverse()
+	local hands = {}
+	for _, side in { "Left", "Right" } do
+		local cframe, parent = chest, "UpperTorso"
+		for index, joint in ARM_CHAIN do
+			local part = side .. ARM_PARTS[index]
+			cframe = cframe * At(rig, parent, side .. joint) * JointTransform(values[side .. joint]) * At(rig, part, side .. joint):Inverse()
+			parent = part
+		end
+		table.insert(hands, cframe.Position)
+	end
+	return (hands[1] - hands[2]).Magnitude
+end
+
 -- How far below the HumanoidRootPart the lowest corner of either foot is.
 local function LowestFootY(rig: Model, values): number
-	local function At(part: string, joint: string): CFrame
-		return (rig:FindFirstChild(part) :: any)[joint .. "RigAttachment"].CFrame
-	end
-	local hips = At("HumanoidRootPart", "Root") * CFrame.Angles(math.rad(values.Lean), 0, 0) * At("LowerTorso", "Root"):Inverse()
+	local hips = Hips(rig, values)
 	local lowest = math.huge
 	for _, side in { "Left", "Right" } do
-		local thigh = hips * At("LowerTorso", side .. "Hip") * JointTransform(values[side .. "Hip"]) * At(side .. "UpperLeg", side .. "Hip"):Inverse()
-		local shin = thigh * At(side .. "UpperLeg", side .. "Knee") * JointTransform(values[side .. "Knee"]) * At(side .. "LowerLeg", side .. "Knee"):Inverse()
-		local foot = shin * At(side .. "LowerLeg", side .. "Ankle") * JointTransform(values[side .. "Ankle"]) * At(side .. "Foot", side .. "Ankle"):Inverse()
+		local thigh = hips * At(rig, "LowerTorso", side .. "Hip") * JointTransform(values[side .. "Hip"]) * At(rig, side .. "UpperLeg", side .. "Hip"):Inverse()
+		local shin = thigh * At(rig, side .. "UpperLeg", side .. "Knee") * JointTransform(values[side .. "Knee"]) * At(rig, side .. "LowerLeg", side .. "Knee"):Inverse()
+		local foot = shin * At(rig, side .. "LowerLeg", side .. "Ankle") * JointTransform(values[side .. "Ankle"]) * At(rig, side .. "Foot", side .. "Ankle"):Inverse()
 		local half = (rig:FindFirstChild(side .. "Foot") :: BasePart).Size / 2
 		for _, x in { -1, 1 } do
 			for _, y in { -1, 1 } do
@@ -271,7 +335,8 @@ local function Build(rig: Model, name: string, spec): KeyframeSequence
 end
 
 local recording = ChangeHistoryService:TryBeginRecording("EggAnimations", "Build the egg animations")
-local old = ServerStorage:FindFirstChild(FOLDER)
+local sequences = ReplicatedStorage.Shared.Assets.KeyframeSequences
+local old = sequences:FindFirstChild(FOLDER)
 if old then
 	old:Destroy()
 end
@@ -280,13 +345,30 @@ folder.Name = FOLDER
 -- A default R15 rig, only measured, never parented.
 local rig = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
 local report = {}
+-- The narrowest and widest gap between the hands over the frames the egg is
+-- held (the first `held` seconds).
+local function GapRange(spec): (number, number)
+	local keys = ResolveKeys(spec.Keys)
+	local narrowest, widest = math.huge, 0
+	for frame = 0, math.round(spec.Held * FPS) do
+		local gap = HandGap(rig, ValuesAt(keys, math.min(frame / FPS, spec.Held)))
+		narrowest, widest = math.min(narrowest, gap), math.max(widest, gap)
+	end
+	return narrowest, widest
+end
+
 for name, spec in ANIMATIONS do
 	local sequence = Build(rig, name, spec)
 	sequence.Parent = folder
-	table.insert(report, `{name}: {#sequence:GetChildren()} keyframes`)
+	local line = `{name}: {#sequence:GetChildren()} keyframes`
+	if spec.Held then
+		local narrowest, widest = GapRange(spec)
+		line ..= string.format(", hands %.2f-%.2f studs apart while holding", narrowest, widest)
+	end
+	table.insert(report, line)
 end
 rig:Destroy()
-folder.Parent = ServerStorage
+folder.Parent = sequences
 if recording then
 	ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
 end
